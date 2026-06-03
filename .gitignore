@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+cal-venv/
+
+# Third-party / source material — do NOT commit copyrighted planners
+VN *.pdf
+*Monday*.pdf
+
+# Local scratch / old design mockups
+previews/
+
+# OS
+.DS_Store
+
+# Stray duplicate of the build output
+2026 Planner.pdf
