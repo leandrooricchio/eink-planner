@@ -4,16 +4,18 @@ __pycache__/
 .venv/
 venv/
 cal-venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
 
-# Third-party / source material — do NOT commit copyrighted planners
-VN *.pdf
-*Monday*.pdf
+# Generated planners and third-party source material - build PDFs locally, never commit them
+*.pdf
 
 # Local scratch / old design mockups
 previews/
+preview/
+*-png/
 
 # OS
 .DS_Store
-
-# Stray duplicate of the build output
-2026 Planner.pdf

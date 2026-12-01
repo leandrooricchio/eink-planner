@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eink-planner</title>
+<script>
+  // Apply the saved theme before the page paints (no light flash in dark mode).
+  // "auto" (default) follows the system; "light"/"dark" are forced. Stored in localStorage.
+  (function () {
+    var th = "auto";
+    try { th = localStorage.getItem("eink-planner-theme") || "auto"; } catch (e) {}
+    if (th !== "auto") document.documentElement.dataset.theme = th;
+  })();
+</script>
+<style>
+  :root {
+    --ink: #2e2e2e; --grey: #737373; --light: #b8b8b8; --hair: #dcdcdc;
+    --fill: #ebebe6; --bg: #fafaf8; --card: #fff; --accent: #333a33; --err: #a3271f;
+  }
+  :root { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark;
+    --ink: #e8e8e4; --grey: #a3a3a0; --light: #6b6b68; --hair: #3a3a38;
+    --fill: #2c2c29; --bg: #1a1a19; --card: #222220; --accent: #d9ddd6; --err: #ff8a80; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { color-scheme: dark;
+    --ink: #e8e8e4; --grey: #a3a3a0; --light: #6b6b68; --hair: #3a3a38;
+    --fill: #2c2c29; --bg: #1a1a19; --card: #222220; --accent: #d9ddd6; --err: #ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  header { max-width: 1180px; margin: 0 auto; padding: 32px 24px 8px; display: flex;
+           align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font: 400 34px/1.1 "Times New Roman", Times, serif; margin: 0; letter-spacing: .5px; }
+  .sub { color: var(--grey); margin-top: 4px; }
+  .topbar { display: flex; gap: 10px; align-items: center; }
+  .theme { border: 1px solid var(--hair); background: none; color: var(--ink); border-radius: 4px;
+           cursor: pointer; font: inherit; font-size: 13px; padding: 4px 10px; display: flex; gap: 6px;
+           align-items: center; }
+  .theme:hover, .uilang button:hover { border-color: var(--light); }
+  .theme .ico { display: flex; }
+  .uilang { display: flex; gap: 4px; }
+  .uilang button { border: 1px solid var(--hair); background: none; color: var(--grey);
+                   padding: 4px 10px; border-radius: 4px; cursor: pointer; font: inherit; font-size: 13px; }
+  .uilang button.on { background: var(--fill); color: var(--ink); border-color: var(--light); }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px 24px 48px; display: grid;
+         grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; align-items: stretch; }
+  /* two columns of panels with the same 20px rhythm; the last panel of the shorter column
+     stretches so both columns start and end on the same line */
+  .col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .col > :last-child { flex: 1 1 auto; }
+  .col form { display: contents; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--hair); border-radius: 8px;
+            padding: 18px 20px; margin: 0; }
+  h2 { font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+       margin: 0 0 14px; padding-bottom: 6px; border-bottom: 1.5px solid var(--ink); }
+  .row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 8px 16px;
+         align-items: center; margin-bottom: 12px; }
+  .row:last-child { margin-bottom: 0; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  .lbl { color: var(--grey); font-size: 13.5px; }
+  select, input[type=number], input[type=text] {
+    font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--light);
+    border-radius: 5px; padding: 6px 8px; width: 100%; max-width: 100%; }
+  input[type=number] { width: 110px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg label { border: 1px solid var(--hair); border-radius: 5px; padding: 6px 10px; cursor: pointer;
+               font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .seg label:has(input:checked) { background: var(--fill); border-color: var(--light); }
+  .seg input { margin: 0; accent-color: var(--accent); }
+  .stack { display: flex; flex-direction: column; gap: 6px; }
+  .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .inline select { width: auto; }
+  .check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  .hint { color: var(--grey); font-size: 12.5px; }
+  .hidden { display: none !important; }
+  .gen { border: 1.5px solid var(--accent); box-shadow: 0 1px 8px rgba(0, 0, 0, .06); }
+  .gen h2 { border-bottom-color: var(--accent); }
+  .gen #go { font-size: 16px; padding: 13px 16px; letter-spacing: .02em; }
+  .gen .status { margin-top: 10px; }
+  .pvkinds { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+  .pvkinds button { font: inherit; font-size: 12.5px; padding: 3px 9px; border: 1px solid var(--hair);
+                    background: none; color: var(--grey); border-radius: 4px; cursor: pointer; }
+  .pvkinds button.on { background: var(--fill); color: var(--ink); border-color: var(--light); }
+  .pvdate { margin-bottom: 10px; font-size: 13px; }
+  .pvdate input { width: auto; padding: 3px 6px; font-size: 13px; }
+  .pvbox { position: relative; border: 1px solid var(--hair); background: #fff; aspect-ratio: 612 / 792;
+           cursor: zoom-in; overflow: hidden; border-radius: 3px; }
+  .pvbox img { width: 100%; height: 100%; display: block; object-fit: contain; transition: opacity .15s; }
+  .pvbox.loading img { opacity: .45; }
+  .pvspin { position: absolute; top: 8px; right: 8px; width: 14px; height: 14px; border-radius: 50%;
+            border: 2px solid #ccc; border-top-color: #333; animation: spin .8s linear infinite; display: none; }
+  .pvbox.loading .pvspin { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .zoom { position: fixed; inset: 0; background: rgba(0, 0, 0, .72); display: flex; align-items: center;
+          justify-content: center; z-index: 10; cursor: zoom-out; padding: 2vh; }
+  .zoom img { max-height: 96vh; max-width: 96vw; background: #fff; box-shadow: 0 4px 30px rgba(0, 0, 0, .4); }
+  pre { background: var(--fill); border-radius: 5px; padding: 10px 12px; margin: 8px 0;
+        white-space: pre-wrap; overflow-wrap: break-word; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  .btn { display: block; width: 100%; text-align: center; font: inherit; font-weight: 600;
+         padding: 11px 14px; border-radius: 6px; cursor: pointer; text-decoration: none;
+         border: 1px solid var(--accent); background: var(--accent); color: var(--bg); }
+  .btn.secondary { background: none; color: var(--ink); border-color: var(--light); font-weight: 500; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .small { font-size: 12.5px; padding: 4px 10px; width: auto; display: inline-block; }
+  .bar { height: 6px; background: var(--fill); border-radius: 3px; overflow: hidden; margin: 12px 0 6px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .status { font-size: 13.5px; color: var(--grey); min-height: 1.4em; margin-top: 8px; }
+  .error { color: var(--err); font-size: 13.5px; white-space: pre-wrap; }
+  .done { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  footer { max-width: 1180px; margin: 0 auto; padding: 0 24px 32px; color: var(--grey); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>eink-planner</h1>
+    <div class="sub" data-t="subtitle"></div>
+  </div>
+  <div class="topbar">
+  <button type="button" class="theme" id="theme"><span class="ico" id="themeico"></span><span id="themelbl"></span></button>
+  <div class="uilang" id="uilang">
+    <button data-l="en">English</button><button data-l="pt">Português</button><button data-l="es">Español</button>
+  </div>
+  </div>
+</header>
+
+<main>
+<div class="col">
+<form id="f" autocomplete="off" onsubmit="return false">
+  <section>
+    <h2 data-t="s_basics"></h2>
+    <div class="row"><label class="lbl" for="year" data-t="year"></label>
+      <input type="number" id="year" min="1900" max="2200"></div>
+    <div class="row"><label class="lbl" for="lang" data-t="planner_lang"></label>
+      <select id="lang"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select></div>
+  </section>
+
+  <section>
+    <h2 data-t="s_layout"></h2>
+    <div class="row"><label class="lbl" for="size" data-t="size"></label>
+      <div class="stack">
+        <select id="size"></select>
+        <div class="inline hidden" id="custom">
+          <input type="number" id="cw" min="100" max="3000" value="612"> × <input type="number" id="ch" min="100" max="4000" value="900">
+          <span class="hint" data-t="points"></span>
+        </div>
+      </div></div>
+    <div class="row"><span class="lbl" data-t="week_start"></span>
+      <div class="seg"><label><input type="radio" name="ws" value="mon" checked><span data-t="mon"></span></label>
+        <label><input type="radio" name="ws" value="sun"><span data-t="sun"></span></label></div></div>
+    <div class="row"><span class="lbl" data-t="day_pages"></span>
+      <div class="seg"><label><input type="radio" name="dp" value="full" checked><span data-t="dp_full"></span></label>
+        <label><input type="radio" name="dp" value="standard"><span data-t="dp_standard"></span></label>
+        <label><input type="radio" name="dp" value="minimal"><span data-t="dp_minimal"></span></label></div></div>
+    <div class="row"><span class="lbl" data-t="style"></span>
+      <div class="seg"><label><input type="radio" name="st" value="ruled" checked><span data-t="ruled"></span></label>
+        <label><input type="radio" name="st" value="dots"><span data-t="dots"></span></label>
+        <label><input type="radio" name="st" value="grid"><span data-t="grid"></span></label></div></div>
+    <div class="row"><span class="lbl" data-t="schedule"></span>
+      <div class="inline">
+        <label class="check"><input type="checkbox" id="hon"><span data-t="hours_on"></span></label>
+        <span id="hsel" class="inline hidden"><span data-t="from"></span> <select id="h0"></select>
+          <span data-t="to"></span> <select id="h1"></select></span>
+      </div></div>
+    <div class="row"><span class="lbl" data-t="hand"></span>
+      <label class="check"><input type="checkbox" id="left"><span data-t="left"></span></label></div>
+  </section>
+
+  <section>
+    <h2 data-t="s_holidays"></h2>
+    <div id="nolib" class="hint hidden" data-t="nolib"></div>
+    <div id="holi">
+      <div class="row"><label class="lbl" for="country" data-t="country"></label><select id="country"></select></div>
+      <div class="row hidden" id="subrow"><label class="lbl" for="subdiv" data-t="subdiv"></label><select id="subdiv"></select></div>
+      <div class="row hidden" id="catrow"><span class="lbl" data-t="categories"></span><div class="seg" id="cats"></div></div>
+    </div>
+  </section>
+</form>
+  <section>
+    <h2 data-t="s_cli"></h2>
+    <div class="hint" data-t="cli_hint"></div>
+    <pre id="cmd">…</pre>
+    <button type="button" class="btn secondary small" id="copy" data-t="copy"></button>
+  </section>
+</div>
+
+<aside class="col">
+  <section class="gen">
+    <h2 data-t="s_generate"></h2>
+    <button class="btn" id="go" data-t="build"></button>
+    <div class="bar hidden" id="bar"><div></div></div>
+    <div class="status" id="status" data-t="time_hint"></div>
+    <div class="error hidden" id="err"></div>
+    <div class="done hidden" id="done">
+      <a class="btn" id="dl" href="#"></a>
+      <div class="hint" data-t="copy_device"></div>
+    </div>
+  </section>
+  <section class="pv">
+    <h2 data-t="s_preview"></h2>
+    <div class="pvkinds" id="pvkinds"></div>
+    <div class="inline pvdate"><label class="lbl" for="pvdate" data-t="pv_date"></label>
+      <input type="date" id="pvdate"><button type="button" class="btn secondary small" id="pvauto" data-t="pv_auto"></button></div>
+    <div class="pvbox" id="pvbox" title=""><img id="pvimg" alt=""><div class="pvspin"></div></div>
+    <div class="error hidden" id="pverr"></div>
+    <div class="hint" style="margin-top:6px" data-t="pv_hint"></div>
+  </section>
+</aside>
+</main>
+<footer data-t="footer"></footer>
+<div class="zoom hidden" id="zoom"><img id="zoomimg" alt=""></div>
+
+<script>
+const T = {
+  en: {
+    subtitle: "Hyperlinked PDF planner for e-ink readers and tablets",
+    s_basics: "Basics", year: "Year", planner_lang: "Planner language",
+    s_layout: "Device & layout", size: "Page size / device", points: "points",
+    week_start: "Week starts on", mon: "Monday", sun: "Sunday",
+    day_pages: "Pages per day", dp_full: "Day, notes, 2 meetings", dp_standard: "Day + notes", dp_minimal: "Day only",
+    style: "Writing area", ruled: "Ruled", dots: "Dot grid", grid: "Grid",
+    schedule: "Hourly schedule", hours_on: "On the day page", from: "from", to: "to",
+    hand: "Hand", left: "Left-handed (month tabs on the left)",
+    s_holidays: "Holidays", country: "Country", none: "— none —", suggested: "Suggested", all: "All countries",
+    subdiv: "State / region", national: "National only", categories: "Include",
+    nolib: "Install the 'holidays' package to enable holidays: pip install holidays",
+    theme_auto: "Auto", theme_light: "Light", theme_dark: "Dark",
+    theme_tip: "Theme: click to switch. Auto follows your system.",
+    s_preview: "Preview", k_index: "Index", k_month: "Month", k_week: "Week", k_day: "Day", k_notes: "Notes",
+    k_meeting: "Meeting", k_checkin: "Check-in", pv_date: "Date", pv_auto: "auto",
+    pv_hint: "Updates as you change options. Click to enlarge. Links work in the PDF.",
+    s_generate: "Generate", build: "Generate PDF", building: "Generating… {p}%",
+    time_hint: "A full year takes about a minute.", download: "Download {f}",
+    done: "Done: {s}", copy_device: "Copy the PDF to your reMarkable, Kindle, Boox, iPad (GoodNotes, Notability…) or tablet.",
+    s_cli: "Command line", cli_hint: "Same result from the terminal:", copy: "Copy", copied: "Copied",
+    footer: "Runs only on this computer. To stop it, close this tab and press Ctrl+C in the terminal.",
+    sizes: { letter: "US Letter (print)", a4: "A4 (print)",
+             eink: "E-ink 3:4: reMarkable, Kindle Scribe, Boox, Supernote, iPad Pro 12.9″",
+             ipad: "iPad, iPad Air, iPad Pro 11″", "ipad-mini": "iPad mini",
+             android: "Android tablet (16:10)", custom: "Custom…" },
+    cats: { public: "Public holidays", optional: "Optional (e.g. Carnaval)", bank: "Bank", government: "Government",
+            school: "School", half_day: "Half day", unofficial: "Unofficial", armed_forces: "Armed forces",
+            catholic: "Catholic", christian: "Christian", islamic: "Islamic", hebrew: "Hebrew", workday: "Workdays" },
+  },
+  pt: {
+    subtitle: "Planner em PDF com links para e-ink e tablets",
+    s_basics: "Básico", year: "Ano", planner_lang: "Idioma do planner",
+    s_layout: "Aparelho e layout", size: "Tamanho / aparelho", points: "pontos",
+    week_start: "A semana começa", mon: "Segunda", sun: "Domingo",
+    day_pages: "Páginas por dia", dp_full: "Dia, notas, 2 reuniões", dp_standard: "Dia + notas", dp_minimal: "Só o dia",
+    style: "Área de escrita", ruled: "Pautado", dots: "Pontilhado", grid: "Quadriculado",
+    schedule: "Agenda por hora", hours_on: "Na página do dia", from: "das", to: "às",
+    hand: "Mão", left: "Canhoto (abas dos meses à esquerda)",
+    s_holidays: "Feriados", country: "País", none: "— nenhum —", suggested: "Sugestões", all: "Todos os países",
+    subdiv: "Estado / região", national: "Só nacionais", categories: "Incluir",
+    nolib: "Instale o pacote 'holidays' para ativar os feriados: pip install holidays",
+    theme_auto: "Automático", theme_light: "Claro", theme_dark: "Escuro",
+    theme_tip: "Tema: clique para trocar. Automático segue o sistema.",
+    s_preview: "Pré-visualização", k_index: "Índice", k_month: "Mês", k_week: "Semana", k_day: "Dia", k_notes: "Notas",
+    k_meeting: "Reunião", k_checkin: "Revisão", pv_date: "Data", pv_auto: "automática",
+    pv_hint: "Atualiza conforme você muda as opções. Clique para ampliar. Os links funcionam no PDF.",
+    s_generate: "Gerar", build: "Gerar PDF", building: "Gerando… {p}%",
+    time_hint: "Um ano completo leva cerca de um minuto.", download: "Baixar {f}",
+    done: "Pronto: {s}", copy_device: "Copie o PDF para o seu reMarkable, Kindle, Boox, iPad (GoodNotes, Notability…) ou tablet.",
+    s_cli: "Linha de comando", cli_hint: "O mesmo resultado pelo terminal:", copy: "Copiar", copied: "Copiado",
+    footer: "Roda só neste computador. Para parar, feche esta aba e aperte Ctrl+C no terminal.",
+    sizes: { letter: "Carta EUA (impressão)", a4: "A4 (impressão)",
+             eink: "E-ink 3:4: reMarkable, Kindle Scribe, Boox, Supernote, iPad Pro 12,9″",
+             ipad: "iPad, iPad Air, iPad Pro 11″", "ipad-mini": "iPad mini",
+             android: "Tablet Android (16:10)", custom: "Personalizado…" },
+    cats: { public: "Feriados", optional: "Pontos facultativos (Carnaval…)", bank: "Bancários", government: "Governo",
+            school: "Escolares", half_day: "Meio período", unofficial: "Não oficiais", armed_forces: "Forças armadas",
+            catholic: "Católicos", christian: "Cristãos", islamic: "Islâmicos", hebrew: "Judaicos", workday: "Dias úteis" },
+  },
+  es: {
+    subtitle: "Agenda en PDF con enlaces para e-ink y tabletas",
+    s_basics: "Básico", year: "Año", planner_lang: "Idioma de la agenda",
+    s_layout: "Dispositivo y diseño", size: "Tamaño / dispositivo", points: "puntos",
+    week_start: "La semana empieza", mon: "Lunes", sun: "Domingo",
+    day_pages: "Páginas por día", dp_full: "Día, notas, 2 reuniones", dp_standard: "Día + notas", dp_minimal: "Solo el día",
+    style: "Área de escritura", ruled: "Rayado", dots: "Puntos", grid: "Cuadrícula",
+    schedule: "Agenda por horas", hours_on: "En la página del día", from: "de", to: "a",
+    hand: "Mano", left: "Zurdo (pestañas de meses a la izquierda)",
+    s_holidays: "Festivos", country: "País", none: "— ninguno —", suggested: "Sugerencias", all: "Todos los países",
+    subdiv: "Estado / región", national: "Solo nacionales", categories: "Incluir",
+    nolib: "Instala el paquete 'holidays' para activar los festivos: pip install holidays",
+    theme_auto: "Automático", theme_light: "Claro", theme_dark: "Oscuro",
+    theme_tip: "Tema: haz clic para cambiar. Automático sigue al sistema.",
+    s_preview: "Vista previa", k_index: "Índice", k_month: "Mes", k_week: "Semana", k_day: "Día", k_notes: "Notas",
+    k_meeting: "Reunión", k_checkin: "Revisión", pv_date: "Fecha", pv_auto: "automática",
+    pv_hint: "Se actualiza al cambiar las opciones. Haz clic para ampliar. Los enlaces funcionan en el PDF.",
+    s_generate: "Generar", build: "Generar PDF", building: "Generando… {p}%",
+    time_hint: "Un año completo tarda alrededor de un minuto.", download: "Descargar {f}",
+    done: "Listo: {s}", copy_device: "Copia el PDF a tu reMarkable, Kindle, Boox, iPad (GoodNotes, Notability…) o tableta.",
+    s_cli: "Línea de comandos", cli_hint: "El mismo resultado desde la terminal:", copy: "Copiar", copied: "Copiado",
+    footer: "Funciona solo en este ordenador. Para detenerlo, cierra esta pestaña y pulsa Ctrl+C en la terminal.",
+    sizes: { letter: "Carta EE. UU. (impresión)", a4: "A4 (impresión)",
+             eink: "E-ink 3:4: reMarkable, Kindle Scribe, Boox, Supernote, iPad Pro 12,9″",
+             ipad: "iPad, iPad Air, iPad Pro 11″", "ipad-mini": "iPad mini",
+             android: "Tableta Android (16:10)", custom: "Personalizado…" },
+    cats: { public: "Festivos", optional: "Opcionales", bank: "Bancarios", government: "Gobierno",
+            school: "Escolares", half_day: "Medio día", unofficial: "No oficiales", armed_forces: "Fuerzas armadas",
+            catholic: "Católicos", christian: "Cristianos", islamic: "Islámicos", hebrew: "Judíos", workday: "Días laborables" },
+  },
+};
+const SUGGESTED = ["BR", "PT", "ES", "US", "MX", "AR", "CO", "CL", "GB", "CA"];
+const $ = (id) => document.getElementById(id);
+let ui = (new URLSearchParams(location.search).get("ui") || navigator.language || "en").slice(0, 2);
+if (!T[ui]) ui = "en";
+let META = null, lastPdfName = "";
+
+const t = (k, vars = {}) => (T[ui][k] ?? T.en[k] ?? k).replace(/\{(\w)\}/g, (_, v) => vars[v] ?? "");
+const radio = (name) => document.querySelector(`input[name=${name}]:checked`).value;
+
+function countryName(c) {
+  try { return new Intl.DisplayNames([ui], { type: "region" }).of(c.code) || c.name; }
+  catch { return c.name; }
+}
+
+// ---------- theme: auto (system) -> light -> dark, remembered in localStorage ----------
+const THEMES = ["auto", "light", "dark"];
+const SVG = (body) => `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
+  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const THEME_ICONS = {   // drawn as SVG: symbol glyphs like ◐ are missing from many fonts
+  auto: SVG('<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/>'),
+  light: SVG('<circle cx="8" cy="8" r="2.8"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/>'),
+  dark: SVG('<path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/>'),
+};
+let theme = document.documentElement.dataset.theme || "auto";
+
+function applyTheme() {
+  if (theme === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  $("themeico").innerHTML = THEME_ICONS[theme];
+  $("themelbl").textContent = t("theme_" + theme);
+  $("theme").title = t("theme_tip");
+}
+
+function applyLang() {
+  applyTheme();
+  document.documentElement.lang = ui;
+  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("#uilang button").forEach((b) => b.classList.toggle("on", b.dataset.l === ui));
+  // size options
+  const sel = $("size"), cur = sel.value || "letter";
+  sel.innerHTML = "";
+  for (const k of [...Object.keys(META.sizes), "custom"]) {
+    const o = new Option(T[ui].sizes[k] || k, k);
+    sel.add(o);
+  }
+  sel.value = cur;
+  fillCountries();
+  if (lastPdfName) $("dl").textContent = t("download", { f: lastPdfName });
+}
+
+function fillCountries() {
+  const sel = $("country"), cur = sel.value;
+  sel.innerHTML = "";
+  sel.add(new Option(t("none"), ""));
+  const byCode = Object.fromEntries(META.countries.map((c) => [c.code, c]));
+  const g1 = document.createElement("optgroup"); g1.label = t("suggested");
+  SUGGESTED.filter((c) => byCode[c]).forEach((c) => g1.appendChild(new Option(countryName(byCode[c]), c)));
+  const g2 = document.createElement("optgroup"); g2.label = t("all");
+  META.countries.map((c) => [countryName(c), c.code])
+    .sort((a, b) => a[0].localeCompare(b[0], ui))
+    .forEach(([n, c]) => g2.appendChild(new Option(n, c)));
+  sel.append(g1, g2);
+  sel.value = cur;
+  fillCountryDetails(true);
+}
+
+function fillCountryDetails(keep) {
+  const c = META.countries.find((x) => x.code === $("country").value);
+  $("subrow").classList.toggle("hidden", !c || !c.subdivisions.length);
+  $("catrow").classList.toggle("hidden", !c || c.categories.length < 2);
+  if (!c) return;
+  const sub = $("subdiv"), curSub = keep ? sub.value : "";
+  sub.innerHTML = "";
+  sub.add(new Option(t("national"), ""));
+  c.subdivisions.forEach(([code, name]) => sub.add(new Option(name ? `${name} (${code})` : code, code)));
+  sub.value = curSub;
+  const checked = keep ? [...document.querySelectorAll("#cats input:checked")].map((i) => i.value) : ["public"];
+  const cats = $("cats"); cats.innerHTML = "";
+  c.categories.forEach((k) => {
+    const l = document.createElement("label");
+    const i = document.createElement("input"); i.type = "checkbox"; i.value = k;
+    i.checked = checked.includes(k) || (k === "public" && !checked.length);
+    const s = document.createElement("span"); s.textContent = T[ui].cats[k] || k.replace(/_/g, " ");
+    l.append(i, s); cats.appendChild(l);
+  });
+}
+
+function payload() {
+  const size = $("size").value === "custom" ? `${$("cw").value}x${$("ch").value}` : $("size").value;
+  const country = $("country").value, sub = $("subdiv").value;
+  const cats = [...document.querySelectorAll("#cats input:checked")].map((i) => i.value)
+    .sort((a, b) => (b === "public") - (a === "public"));   // "public" first
+  return {
+    year: parseInt($("year").value, 10), lang: $("lang").value, size,
+    week_start: radio("ws"), day_pages: radio("dp"), style: radio("st"),
+    hours: $("hon").checked ? `${$("h0").value}-${$("h1").value}` : "",
+    left_handed: $("left").checked,
+    holidays: country ? [sub ? `${country}-${sub}` : country] : [],
+    holiday_categories: cats.length ? cats : ["public"],
+  };
+}
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// ---------- live preview: one page rendered by `eink-planner --preview` ----------
+let pvKind = "day", pvAuto = true, pvSeq = 0, pvTimer, pvCtl, pvUrl;
+
+function kindsAvail() {
+  const dp = radio("dp");
+  return ["index", "month", "week", "day", ...(dp !== "minimal" ? ["notes"] : []),
+          ...(dp === "full" ? ["meeting"] : []), "checkin"];
+}
+
+function drawKinds() {
+  const avail = kindsAvail();
+  if (!avail.includes(pvKind)) pvKind = "day";
+  const box = $("pvkinds"); box.innerHTML = "";
+  avail.forEach((k) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = t("k_" + k); b.classList.toggle("on", k === pvKind);
+    b.addEventListener("click", () => { pvKind = k; drawKinds(); preview(0); });
+    box.appendChild(b);
+  });
+}
+
+function pageRatio() {
+  const v = $("size").value;
+  const [w, h] = v === "custom" ? [+$("cw").value || 612, +$("ch").value || 792] : (META.sizes[v] || [612, 792]);
+  $("pvbox").style.aspectRatio = `${w} / ${h}`;
+}
+
+function syncDate() {
+  const y = $("year").value;
+  $("pvdate").min = `${y}-01-01`; $("pvdate").max = `${y}-12-31`;
+  if (!pvAuto && !$("pvdate").value.startsWith(y + "-")) pvAuto = true;   // year changed: back to auto
+  $("pvauto").classList.toggle("hidden", pvAuto);
+}
+
+function preview(delay = 250) {
+  clearTimeout(pvTimer);
+  $("pvbox").classList.add("loading");                 // show "updating" right away
+  pvTimer = setTimeout(async () => {
+    const seq = ++pvSeq;
+    if (pvCtl) pvCtl.abort();
+    pvCtl = new AbortController();
+    $("pvbox").classList.add("loading");
+    try {
+      const body = { ...payload(), kind: pvKind, date: pvAuto ? "" : $("pvdate").value };
+      const r = await fetch("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify(body), signal: pvCtl.signal });
+      if (!r.ok) throw new Error((await r.json()).error);
+      const blob = await r.blob();
+      if (seq !== pvSeq) return;                       // a newer preview is on its way
+      if (pvUrl) URL.revokeObjectURL(pvUrl);
+      pvUrl = URL.createObjectURL(blob);
+      $("pvimg").src = pvUrl; $("zoomimg").src = pvUrl;
+      const used = r.headers.get("X-Preview-Date");
+      if (pvAuto && used) $("pvdate").value = used;
+      $("pverr").classList.add("hidden");
+    } catch (e) {
+      if (e.name === "AbortError" || seq !== pvSeq) return;
+      $("pverr").textContent = e.message; $("pverr").classList.remove("hidden");
+    } finally {
+      if (seq === pvSeq) $("pvbox").classList.remove("loading");
+    }
+  }, delay);
+}
+
+let cmdTimer;
+function refresh() {
+  drawKinds(); pageRatio(); syncDate(); preview();
+  $("custom").classList.toggle("hidden", $("size").value !== "custom");
+  $("hsel").classList.toggle("hidden", !$("hon").checked);
+  clearTimeout(cmdTimer);
+  cmdTimer = setTimeout(async () => {
+    try { $("cmd").textContent = (await post("/api/command", payload())).command; $("err").classList.add("hidden"); }
+    catch (e) { $("cmd").textContent = "—"; showErr(e.message); }
+  }, 120);
+}
+
+function showErr(msg) { $("err").textContent = msg; $("err").classList.remove("hidden"); }
+
+async function generate() {
+  $("go").disabled = true; $("done").classList.add("hidden"); $("err").classList.add("hidden");
+  $("bar").classList.remove("hidden"); $("bar").firstElementChild.style.width = "0";
+  $("status").textContent = t("building", { p: 0 });
+  try {
+    const { job } = await post("/api/build", payload());
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 400));
+      const s = await (await fetch(`/api/jobs/${job}`)).json();
+      $("bar").firstElementChild.style.width = `${s.progress}%`;
+      if (s.state === "running") { $("status").textContent = t("building", { p: s.progress }); continue; }
+      if (s.state === "error") throw new Error(s.error);
+      lastPdfName = s.filename;
+      $("status").textContent = t("done", { s: `${(s.size / 1048576).toFixed(1)} MB` });
+      $("dl").href = `/download/${job}`; $("dl").textContent = t("download", { f: s.filename });
+      $("done").classList.remove("hidden");
+      break;
+    }
+  } catch (e) {
+    $("status").textContent = ""; showErr(e.message);
+  } finally {
+    $("go").disabled = false; $("bar").classList.add("hidden");
+  }
+}
+
+(async function init() {
+  META = await (await fetch("/api/meta")).json();
+  $("year").value = META.default_year;
+  $("lang").value = ui;
+  for (let h = 0; h <= 23; h++) {
+    const v = String(h).padStart(2, "0");
+    $("h0").add(new Option(v, h)); $("h1").add(new Option(v, h));
+  }
+  $("h0").value = 7; $("h1").value = 21;
+  if (!META.countries.length) { $("nolib").classList.remove("hidden"); $("holi").classList.add("hidden"); }
+  applyLang();
+  document.querySelectorAll("#uilang button").forEach((b) => b.addEventListener("click", () => {
+    const followLang = $("lang").value === ui;   // planner language follows the UI unless changed
+    ui = b.dataset.l; if (followLang) $("lang").value = ui;
+    applyLang(); refresh();
+  }));
+  $("country").addEventListener("change", () => { fillCountryDetails(false); });
+  const changed = () => { $("done").classList.add("hidden"); refresh(); };   // old PDF no longer matches
+  $("pvdate").addEventListener("change", () => { pvAuto = !$("pvdate").value; syncDate(); preview(0); });
+  $("theme").addEventListener("click", () => {
+    theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+    try { localStorage.setItem("eink-planner-theme", theme); } catch {}
+    applyTheme();
+  });
+  $("pvauto").addEventListener("click", () => { pvAuto = true; syncDate(); preview(0); });
+  $("pvbox").addEventListener("click", () => { if (pvUrl) $("zoom").classList.remove("hidden"); });
+  $("zoom").addEventListener("click", () => $("zoom").classList.add("hidden"));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom").classList.add("hidden"); });
+  $("f").addEventListener("input", changed);
+  $("f").addEventListener("change", changed);
+  $("go").addEventListener("click", generate);
+  $("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("cmd").textContent); $("copy").textContent = t("copied");
+          setTimeout(() => ($("copy").textContent = t("copy")), 1500); } catch {}
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

@@ -1,70 +1,224 @@
 # eink-planner
 
-A lightweight, **fully hyperlinked annual planner PDF** generator for e-ink tablets —
-Kindle Scribe, reMarkable, Boox, and anything that can open a PDF.
+🇺🇸 **English** · 🇧🇷 [Português](README.pt-BR.md) · 🇪🇸 [Español](README.es.md)
 
-It produces a single self-contained `.pdf` you can drop onto your device and navigate
-entirely by tapping: year → month → week → day, plus per-day notes and meeting pages.
-Everything is drawn as **pure vector** (no embedded fonts or images), so a full year of
-~1,600 pages is only a few MB and stays crisp on e-ink.
+A generator for lightweight, **fully hyperlinked annual planner PDFs**. It works on e-ink readers
+(reMarkable, Kindle Scribe, Boox, Supernote) and on tablets (iPad with GoodNotes, Notability or
+Noteshelf; Android tablets with Samsung Notes, Xodo, …). It also works anywhere else that can
+open a PDF.
 
-| Index | Month | Week |
-|---|---|---|
-| ![index](assets/index.png) | ![month](assets/month.png) | ![week](assets/week.png) |
-| **Day** | **Meeting** | **Week check-in** |
-| ![day](assets/day.png) | ![meeting](assets/meeting.png) | ![checkin](assets/checkin.png) |
+It produces a single self-contained `.pdf` that you navigate entirely by tapping:
+year → month → week → day, plus per-day notes and meeting pages. Everything is drawn as
+**pure vector** with the built-in PDF fonts, so a full year (~1,600 pages) is only a few MB
+and stays crisp at any zoom.
+
+| Index | Month | Week | Day |
+|---|---|---|---|
+| ![index](assets/index.png) | ![month](assets/month.png) | ![week](assets/week.png) | ![day](assets/day.png) |
+| **Notes** | **Meeting** | **Week check-in** | **Variants** |
+| ![notes](assets/notes.png) | ![meeting](assets/meeting.png) | ![checkin](assets/checkin.png) | ![pt](assets/variant-pt-month-holidays.png) ![es](assets/variant-es-ipad-dots-hours.png) |
 
 ## Features
 
-- **Week-centric swipe flow** — `Week planner → [Day → Notes → Meeting 1 → Meeting 2] ×7 → Week check-in → next week`.
-- **All 12 month calendars up front** as a reference block, Monday-start.
-- **Tap-to-navigate everywhere** — month grids link to days & weeks; a 7-day strip jumps
-  between days in the current week; a shared tab bar (Week Plan · Day · Notes · Mtg 1 · Mtg 2)
-  links the four per-day pages to each other; side month tabs (JAN–DEC) sit on every page.
+- **Interface or command line**: `./run.sh ui` opens a form in your browser; `eink-planner` does the same from the terminal. Both set up their own venv.
+- **3 languages**: English, Portuguese and Spanish (`--lang en|pt|es`). Month and weekday names,
+  every label, date formats and bookmarks are translated.
+- **Public holidays** for ~150 countries and their states/provinces (`--holidays BR`, `BR-SP`,
+  `PT`, `ES-MD`, `US-CA`, …). They are marked on the index, month, week and day pages, in the
+  planner's language.
+- **Layouts**: page sizes for e-ink and tablets, Monday or Sunday week start, how many pages per
+  day, ruled / dot grid / grid writing areas, an optional hourly schedule, and a left-handed mode.
+- **Week-centric swipe flow**: `Week planner → [Day → Notes → Meeting 1 → Meeting 2] ×7 → Week check-in → next week`.
+- **Tap-to-navigate everywhere**:
+  - Month grids link to days and weeks.
+  - A 7-day strip jumps between days of the current week.
+  - A tab bar links each day's pages.
+  - Month tabs (JAN–DEC) and a ☰ home button sit on every page.
 - **PDF bookmark tree** for the reader's navigation panel.
-- **Ruled writing areas**, hourless day "plan" column, focus/task/priority blocks, and a
-  reflection-style weekly check-in.
-- **Tiny & fast** — vector only, base-14 fonts, deflated. A full 2026 build is ~3.8 MB.
+- **Small and fast**: about 1 minute and about 4 MB for a full year with every page type.
 
 ## Quick start
 
+You need [Python](https://www.python.org/downloads/) 3.10 or newer. Download or clone this
+repository, open a terminal in its folder and pick one of the options below. The first run
+creates a private Python environment (`.venv`) and installs everything there, which takes
+about a minute. Your system Python is left untouched.
+
+### Option 1: the interface (easiest)
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python build_planner.py
+./run.sh ui          # Windows: run.bat ui
 ```
 
-This writes `planner-2026.pdf` in the current folder. Transfer it to your device and open it.
+Your browser opens a form where you choose the year, language, device, layout and holidays.
+A **live preview** next to it redraws the page you're looking at (index, month, week, day…) as
+you change options, without building the whole PDF. Click it to enlarge it, and pick a date to
+see a specific day. When it looks right, click **Generate PDF** and download the file. The form also shows the equivalent command line.
+It runs only on your computer; press `Ctrl+C` in the terminal to stop it.
 
-### Build a different year
+![interface](assets/ui.png)
 
-Edit the year at the top of `build_planner.py`:
+### Option 2: the command line
 
-```python
-YEAR = 2027
+```bash
+./run.sh --year 2027 --lang pt --holidays BR     # Windows: run.bat --year 2027 --lang pt --holidays BR
+./run.sh --help                                  # every option
 ```
 
-…then run `python build_planner.py` again. Dates, weekday alignment, ISO week numbers,
-and all hyperlinks are computed automatically.
+### Option 3: manage the venv yourself
+
+```bash
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -e .
+eink-planner --year 2027          # command line
+eink-planner-ui                   # interface
+```
+
+`eink-planner …` and `python -m planner …` also still work inside the venv.
+
+The command writes `planner-2027-en.pdf` (or the name you give with `-o`). Copy it to your device:
+- **reMarkable**: use the desktop app or my.remarkable.com.
+- **Kindle Scribe**: use Send to Kindle, and keep the PDF as is (do not convert it).
+- **Boox**: use the Boox app or a USB cable.
+- **iPad**: open it in GoodNotes, Notability or Noteshelf and import it as a PDF. Links work there.
+- **Android**: open it with any PDF annotation app.
+
+If you leave out `--year`, it builds the current year, or the next year from October onward.
+
+## Examples
+
+Inside the venv use `eink-planner`; without activating it, use `./run.sh` (or `run.bat`) instead.
+
+```bash
+# Portuguese, Brazilian national holidays
+eink-planner --year 2027 --lang pt --holidays BR
+
+# Spanish, Madrid holidays, sized for an iPad, Sunday start
+eink-planner --year 2027 --lang es --holidays ES-MD --size ipad --week-start sun
+
+# reMarkable / Kindle Scribe, only Day + Notes pages, dot grid, hourly schedule 7am–9pm
+eink-planner --size eink --day-pages standard --style dots --hours 7-21
+
+# Left-handed, US holidays (federal + California), custom file name
+eink-planner --holidays US-CA --left-handed -o my-planner.pdf
+
+# Quick look without building the PDF: PNGs of some page types (about 1 second)
+eink-planner --lang pt --holidays BR --size ipad --preview day,month,week -o preview/
+```
+
+## Options
+
+| Option | Values | Default |
+|---|---|---|
+| `--year` | e.g. `2027` | current year (next year from October) |
+| `--lang` | `en`, `pt`, `es` | `en` |
+| `--holidays` | country codes, optional `-SUBDIVISION`, comma-separated: `BR`, `BR-SP`, `PT`, `ES-MD`, `US-CA`, `BR,US` | none |
+| `--holiday-categories` | e.g. `public`, `public,optional` | `public` |
+| `--size` | `letter`, `a4`, `eink`, `ipad`, `ipad-mini`, `android`, or `WIDTHxHEIGHT` in points | `letter` |
+| `--week-start` | `mon` (ISO week numbers), `sun` (the week with Jan 1 is week 1) | `mon` |
+| `--day-pages` | `full` (day, notes, 2 meetings) · `standard` (day, notes) · `minimal` (day) · or a list like `day,meeting` | `full` |
+| `--style` | `ruled`, `dots`, `grid` | `ruled` |
+| `--hours` | e.g. `7-21`: the day page gets an hourly schedule | off (free "plan" column) |
+| `--left-handed` | put the month tabs on the left edge | off |
+| `-o`, `--output` | output file (with `--preview`: output folder) | `planner-YEAR-LANG.pdf` (`preview/`) |
+| `--preview` | render page types to PNG instead of the PDF: `index`, `month`, `week`, `day`, `notes`, `meeting`, `checkin`, a list, or `all` | off |
+| `--preview-date` | date shown in month/week/day previews, e.g. `2027-04-21` | first holiday, else the 2nd week |
+
+### Page sizes
+
+The tablet presets match the screen's aspect ratio, so the page fills the display with no bars.
+
+| `--size` | Points | Good for |
+|---|---|---|
+| `letter` | 612 × 792 | printing (US), generic |
+| `a4` | 595 × 842 | printing (rest of the world) |
+| `eink` | 612 × 816 (3:4) | reMarkable 2 / Paper Pro, Kindle Scribe, Boox Note Air, Supernote, iPad Pro 12.9" |
+| `ipad` | 612 × 880 | iPad (10th gen), iPad Air, iPad Pro 11" |
+| `ipad-mini` | 612 × 932 | iPad mini |
+| `android` | 612 × 979 (16:10) | Galaxy Tab S and most Android tablets |
+
+### Holidays
+
+Holidays come from the [`holidays`](https://pypi.org/project/holidays/) package. It is installed
+automatically. Use
+[ISO 3166 codes](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2), optionally followed by a
+state or province: `BR-SP`, `BR-RJ`, `ES-CT`, `US-NY`, `PT-11`, ….
+
+Names appear in the planner language whenever the country provides a translation. Otherwise
+they appear in English or in the country's own language. Some countries also have extra
+categories. In Brazil, `--holiday-categories public,optional` adds Carnaval, Ash Wednesday,
+Corpus Christi and a few others.
 
 ## How it's structured
 
 | Section | Pages |
 |---|---|
-| Index (year-at-a-glance) | 1 |
+| Index (year at a glance + holiday list) | 1 |
 | Month calendars | 12 |
-| Per ISO week | 1 week planner + (4 pages × each day) + 1 check-in |
+| Per week | 1 week planner + (day pages × each day) + 1 check-in |
 
-Page size is US Letter (612×792 pt). Tweak the layout constants near the top of the
-script (`MARGIN`, colors, `PAGE_W/PAGE_H`) to restyle, or adjust the per-day page set in
-the `order` builder.
+The weeks cover the whole year, including partial weeks at both ends. With `--week-start mon`,
+weeks use ISO numbers: in 2027, Jan 1–3 fall in week 53 of 2026.
+
+```
+run.sh / run.bat        one-step launchers (create .venv on first run)
+pyproject.toml          package metadata, dependencies, `eink-planner` commands
+build_planner.py        compatibility shim for the command line
+planner/cli.py          command line (eink-planner)
+planner/ui.py, ui.html  local web interface (eink-planner-ui); runs the command line
+planner/config.py       options, page-size and day-page presets
+planner/i18n.py         translations and date formats (EN / PT / ES)
+planner/holidays_src.py holidays lookup
+planner/weeks.py        weeks, week numbers, page order
+planner/draw.py         drawing primitives, navigation tabs, writing styles
+planner/pages.py        one renderer per page type
+tests/                  pytest suite
+scripts/render.py       renders pages to PNG (sample set, a date, or page numbers)
+scripts/compare.py      before/after comparison of two PDFs (pages, links, pixels)
+scripts/screenshots.py  regenerates the images above
+AGENTS.md               guide for coding agents (CLAUDE.md points to it)
+```
 
 ## Customizing
 
-The renderers are small, standalone functions — `render_index`, `render_month`,
-`render_week`, `render_day`, `render_meeting`, `render_notes`, `render_checkin`. Add,
-remove, or reorder page types by editing the `order` list; links resolve by page index
-automatically, so you don't have to manage page numbers by hand.
+- **Add a language**: copy one block in `planner/i18n.py`, translate it, and add the language
+  code to `LANGS`. Drawn text must stay within Latin-1 (the built-in PDF fonts can't render
+  other characters). `pytest` checks this for you.
+- **Change a page**: the renderers in `planner/pages.py` are small standalone functions. Links
+  are resolved by page order, so you never manage page numbers by hand.
+- **Colors and margins**: see the constants at the top of `planner/draw.py`.
+
+## Working with a coding agent
+
+The repository includes [`AGENTS.md`](AGENTS.md), a guide for coding agents such as Claude Code,
+Codex, Cursor, GitHub Copilot or Gemini CLI. It explains how to set up the venv, run the
+generator, look at the generated pages, test, and the rules that keep the PDF correct. Most
+agents read it automatically (Claude Code through `CLAUDE.md`).
+
+Open a terminal in the project folder, start your agent and describe what you want in plain
+words, in any language. For example:
+
+- "Generate my 2027 planner in Portuguese with São Paulo holidays, sized for an iPad."
+- "Add a habit-tracker page after each day's notes page."
+- "Add French as a fourth language."
+- "Show the ISO week number on every day page."
+
+`AGENTS.md` tells the agent to:
+- build a test PDF;
+- render the pages it changed and look at them;
+- compare against the previous version with `scripts/compare.py`;
+- run the tests.
+
+Ask it to show you the rendered pages before you accept a change.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest                        # ~2 min: calendar checks 2020–2040, CLI, interface, 4 full builds
+```
+
+Generated PDFs are git-ignored. Build them locally or attach them to a GitHub release.
 
 ## Disclaimer
 
