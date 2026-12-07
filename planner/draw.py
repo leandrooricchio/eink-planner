@@ -302,8 +302,8 @@ class Ctx:
             return x1
         tabs = [
             (t.tab_planner, ("week", wi), active == "week", 62),
-            (t.tab_checkin, ("checkin", wi), active == "checkin", 62),
             (t.tab_reading_week, ("reading_week", wi), active == "reading_week", 62),
+            (t.tab_checkin, ("checkin", wi), active == "checkin", 62),
         ]
         g = 4
         widths = [max(mw, tlen(lab, SANS, 6.5) + 10) for lab, _, _, mw in tabs]

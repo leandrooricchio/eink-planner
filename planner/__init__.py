@@ -47,6 +47,8 @@ def build_doc(cfg: Config, progress=None):
     for i in range(cal.nweeks):
         toc.append([1, loc.toc_week.format(num=f"{cal.week_number(i):02d}",
                                            date=loc.toc_week_date(cal.weeks[i])), p(("week", i)) + 1])
+        if cal.has_weekly_reading:
+            toc.append([2, loc.toc_reading_week, p(("reading_week", i)) + 1])
         for d in cal.days_of_week(i):
             if d.year == cfg.year:
                 label = loc.toc_day(d)
@@ -54,8 +56,6 @@ def build_doc(cfg: Config, progress=None):
                     label += "  ·  " + " / ".join(hol[d])
                 toc.append([2, label, p(("day", d)) + 1])
         toc.append([2, loc.toc_checkin, p(("checkin", i)) + 1])
-        if cal.has_weekly_reading:
-            toc.append([2, loc.toc_reading_week, p(("reading_week", i)) + 1])
     doc.set_toc(toc)
     doc.set_metadata({"title": loc.doc_title.format(year=cfg.year), "author": "",
                       "creator": "eink-planner / build_planner.py"})

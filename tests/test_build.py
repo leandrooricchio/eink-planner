@@ -276,7 +276,8 @@ def test_pt_reading_full_build():
     assert st["pages"] == 1 + 12 + 53 * 3 + 365 * 2
     _links_ok(doc)
     toc = doc.get_toc()
-    assert any(t[1] == "Leitura da semana" for t in toc)
-    # first daily reading page (after week 0 + day Jan 1)
-    assert "LEITURA DIÁRIA" in _text(doc, 15)
-    assert "OBSERVAÇÃO" in _text(doc, 15)
+    assert toc[14][1] == "Leitura da semana"                 # right after week 0 (before Jan 1)
+    assert "ESTUDO SEMANAL" in _text(doc, 14)
+    # first daily reading page (after week 0 + reading_week 0 + day Jan 1)
+    assert "LEITURA DIÁRIA" in _text(doc, 16)
+    assert "OBSERVAÇÃO" in _text(doc, 16)

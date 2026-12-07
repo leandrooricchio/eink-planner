@@ -37,13 +37,13 @@ class Calendar:
             order += [("setup",), ("restart",)]
         for i in range(self.nweeks):
             order.append(("week", i))
+            if self.has_weekly_reading:
+                order.append(("reading_week", i))
             for d in self.days_of_week(i):
                 if d.year == year:
                     for kind in self.day_kinds:
                         order.append((kind[0], d) + kind[1:])
             order.append(("checkin", i))
-            if self.has_weekly_reading:
-                order.append(("reading_week", i))
         self.order = order
         self._index = {item: n for n, item in enumerate(order)}
 
