@@ -8,6 +8,15 @@ It has a command line (`eink-planner`) and a local web interface (`eink-planner-
 that command line. Languages: EN/PT/ES. Holidays come from the `holidays` package. Rendering
 uses PyMuPDF (`import pymupdf`).
 
+## Contributing & Git Workflow
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
+
+- **Never commit or push directly to `main`.** Always create a branch (`feat/...`, `fix/...`, `docs/...`) and open a Pull Request targeting `main`.
+- Fill out the checklist in [.github/pull_request_template.md](.github/pull_request_template.md).
+- Every PR runs [.github/workflows/ci.yml](.github/workflows/ci.yml) (`pytest` on Python 3.10 and 3.12); wait for green CI before merging.
+- Keep all bundled content compatible with the repository's **MIT** license (Public Domain, CC0, CC BY non-SA, or original MIT work). Never commit copyrighted texts or copyleft (CC-BY-SA/GPL) material.
+
 ## Setup
 
 Always use the project venv. Never install into the system Python.
@@ -45,7 +54,8 @@ The fastest way, with no PDF build, takes about 1 s:
 ```
 
 `--preview` draws single pages with the same renderers as the PDF (only links are left out).
-The kinds are index, month, week, day, notes, meeting and checkin. To inspect a PDF you
+The kinds are index, month, week, day, notes, meeting, reading, checkin and reading_week, plus
+setup and restart in the focus edition (`--edition focus`). To inspect a PDF you
 actually built:
 
 ```bash
@@ -84,7 +94,7 @@ Chromium works: `chromium --headless=new --screenshot=/tmp/ui.png --window-size=
 
 ```bash
 .venv/bin/python -m pytest -m "not slow"     # ~1 s: calendar logic, config, i18n, CLI, web API
-.venv/bin/python -m pytest                   # ~2 min: adds 4 full PDF builds. Run before you finish.
+.venv/bin/python -m pytest                   # ~2 min: adds 5 full PDF builds. Run before you finish.
 ```
 
 ## Code map
@@ -95,12 +105,17 @@ Chromium works: `chromium --headless=new --screenshot=/tmp/ui.png --window-size=
 | `planner/i18n.py` | `_DATA` strings per language, `Locale` (date formats, weekday rotation), `safe_text()`, `check_all_locales()` |
 | `planner/weeks.py` | `Calendar`: the week list, week numbers, the **page order** and `pno(item)` → page index |
 | `planner/holidays_src.py` | `load_holidays()` → `{date: [names]}` in the planner language |
+| `planner/readings.py` | `load_readings()` → daily/weekly reading plans (`bible-devotional`, `bible-continuous`, `stoic`) + Easter date calculation |
+| `planner/data/readings/` | bundled EN/PT/ES reading JSONs + `SOURCES.md` (MIT-compatible licenses) |
 | `planner/draw.py` | `Ctx`: page geometry (`L`, `R`, `bottom`, `sy()`), drawing primitives, writing styles, navigation chrome (month tabs, strips, tab bars) |
-| `planner/pages.py` | one `render_*` function per page type; `RENDERERS` maps item kind → renderer |
+| `planner/pages.py` | one `render_*` function per page type; `RENDERERS` maps item kind → renderer; `renderers_for(cfg)` swaps in the focus-edition renderers |
 | `planner/preview.py` | `render_preview()`: single pages to PNG without building the PDF (`--preview`) |
 | `planner/__init__.py` | `build_doc()`: page loop, dispatch to renderers, bookmarks (TOC), metadata; `build()` saves |
 | `planner/cli.py` | argparse CLI, `config_from_args()`, progress output |
 | `planner/ui.py` + `ui.html` | local web interface; every build runs the CLI in a subprocess |
+| `docs/focus*.md` | the Focus edition: how to use it and the research behind every element (en/pt-BR/es) |
+| `site/` | static GitHub Pages landing site (`index.html` + `previews/*.png`) |
+| `CONTRIBUTING.md`, `.github/` | contribution guide, PR/Issue templates, `CODEOWNERS`, and GitHub Actions (`ci.yml`, `pages.yml`, `release-samples.yml`) |
 | `tests/` | `test_build.py` (calendar, i18n, full builds), `test_ui.py` (CLI + web API) |
 | `scripts/` | `render.py` (PDF → PNG), `compare.py` (before/after diff), `screenshots.py` (README images) |
 | `run.sh`, `run.bat` | one-step launchers that create `.venv` |
@@ -108,7 +123,7 @@ Chromium works: `chromium --headless=new --screenshot=/tmp/ui.png --window-size=
 A build works like this:
 1. `Config` is turned into a `Locale`, a `Calendar` (with `order`, the list of page items) and the holidays.
 2. These go into a `Ctx`.
-3. For each item: `ctx.begin(page)` → `RENDERERS[item[0]](ctx, page, *item[1:])` → `ctx.end()`.
+3. For each item: `ctx.begin(page)` → `renderers_for(cfg)[item[0]](ctx, page, *item[1:])` → `ctx.end()`.
    Previews do the same for one item, on a one-page document, with `Ctx(links=False)`.
 4. The TOC is built and the file is saved.
 
@@ -119,7 +134,10 @@ Page items are tuples:
 - `('day', date)`
 - `('notes', date)`
 - `('meeting', date, k)`
+- `('reading', date)`: daily reading page (when `--reading-mode page` or `reading` in `--day-pages`)
 - `('checkin', i)`
+- `('reading_week', i)`: weekly reading page (when `--reading` is enabled)
+- `('setup',)`, `('restart',)`: focus edition only, right after the 12 months
 
 ## Rules (the non-obvious parts)
 
@@ -168,8 +186,22 @@ Page items are tuples:
    paragraph instead of skipping the file.
 10. **Web UI safety stays as is:** it binds to 127.0.0.1, checks the Host header, accepts JSON-only
     POSTs, and passes arguments as a list (no shell).
-11. Don't commit `.venv/`, PDFs or `*.egg-info`. Regenerate the README images only when the look changes:
+11. **Editions.** `--edition classic` is the original planner and its output must not change
+    when you work on the focus edition; prove it with `compare.py`. The focus edition:
+    - swaps the `day` and `checkin` renderers (`render_day_focus`, `render_checkin_focus`);
+    - adds `setup` and `restart` pages after the months, so the index + 12 months stay pages 0–12
+      (the scripts rely on that);
+    - adds a restart button in `Ctx.chrome()`;
+    - defaults to `--day-pages minimal --hours 8-20` (`EDITION_DEFAULTS` in `config.py`;
+      `ui.py` leaves an edition's defaults out of the command line).
+
+    Every focus element is mapped to its source and evidence level (or marked as a design
+    choice) in `docs/focus*.md`. If you add, change or remove one,
+    update the table there in all three languages, keep the wording "informed by", never
+    "validated", and don't add streaks or "missed" markers (see the docs for why).
+12. Don't commit `.venv/`, PDFs or `*.egg-info`. Regenerate the README images only when the look changes:
     `.venv/bin/eink-planner --year 2027 --holidays US -o /tmp/p.pdf && .venv/bin/python scripts/screenshots.py /tmp/p.pdf`.
+    Focus-edition images: `.venv/bin/python scripts/screenshots.py --focus`.
 
 ## Verify a change
 

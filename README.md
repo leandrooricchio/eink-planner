@@ -28,6 +28,8 @@ and stays crisp at any zoom.
   planner's language.
 - **Layouts**: page sizes for e-ink and tablets, Monday or Sunday week start, how many pages per
   day, ruled / dot grid / grid writing areas, an optional hourly schedule, and a left-handed mode.
+- **Focus edition** (`--edition focus`): for people who tend to drop planners, ADHD included.
+  It has a Top-3 day page, a restart page and a blame-free weekly review, based on research. See [below](#focus-edition).
 - **Week-centric swipe flow**: `Week planner → [Day → Notes → Meeting 1 → Meeting 2] ×7 → Week check-in → next week`.
 - **Tap-to-navigate everywhere**:
   - Month grids link to days and weeks.
@@ -36,6 +38,37 @@ and stays crisp at any zoom.
   - Month tabs (JAN–DEC) and a ☰ home button sit on every page.
 - **PDF bookmark tree** for the reader's navigation panel.
 - **Small and fast**: about 1 minute and about 4 MB for a full year with every page type.
+
+## Focus edition
+
+Many people start a planner with enthusiasm and drop it within weeks, especially people with
+ADHD. The Focus edition is designed for the person **coming back after days away**:
+
+- **How I'll use this planner:** a page you fill in once. It sets the habit after which you open
+  the planner, a phone alarm, and what you'll do when you stop.
+- **Restart:** linked from every page (the circular arrow at the top). It says don't fill in the
+  past, go to today, and write one thing.
+- **A day page with fewer tasks:**
+  - Top 3, with line 1 marked "if the day is hard, just this one";
+  - a first tiny step, and when/where to start;
+  - an hourly schedule;
+  - estimated vs. real minutes;
+  - a parking lot for distractions.
+- **Weekly review:** "I used the planner on __ of 7 days (any number counts)", with no streaks.
+  It also has a plan for the week's obstacle and one thing to drop.
+
+```bash
+./run.sh --edition focus --holidays US
+```
+
+| How I'll use it | Restart | Day | Check-in |
+|---|---|---|---|
+| ![setup](assets/focus-setup.png) | ![restart](assets/focus-restart.png) | ![day](assets/focus-day.png) | ![check-in](assets/focus-checkin.png) |
+
+**Each element is mapped to its source,** from CBT trials for adults with ADHD to research on
+habits and fresh starts; a few are marked as design choices. The sources, the evidence level of
+each element and the limitations are in [docs/focus.md](docs/focus.md). The edition is *informed by* research: it has not been tested as a
+planner and it is **not a treatment**.
 
 ## Quick start
 
@@ -102,6 +135,15 @@ eink-planner --size eink --day-pages standard --style dots --hours 7-21
 # Left-handed, US holidays (federal + California), custom file name
 eink-planner --holidays US-CA --left-handed -o my-planner.pdf
 
+# Daily Bible devotional (verse on day page + guided weekly study page)
+eink-planner --lang pt --reading bible-devotional --reading-style guided
+
+# Continuous Bible reading (NT + Psalms + Proverbs) with a dedicated daily page
+eink-planner --reading bible-continuous --reading-mode page
+
+# Daily & weekly Stoic meditations (Marcus Aurelius, Seneca, Epictetus)
+eink-planner --reading stoic --reading-style guided
+
 # Quick look without building the PDF: PNGs of some page types (about 1 second)
 eink-planner --lang pt --holidays BR --size ipad --preview day,month,week -o preview/
 ```
@@ -112,16 +154,20 @@ eink-planner --lang pt --holidays BR --size ipad --preview day,month,week -o pre
 |---|---|---|
 | `--year` | e.g. `2027` | current year (next year from October) |
 | `--lang` | `en`, `pt`, `es` | `en` |
+| `--edition` | `classic`, `focus` (see [Focus edition](#focus-edition)) | `classic` |
 | `--holidays` | country codes, optional `-SUBDIVISION`, comma-separated: `BR`, `BR-SP`, `PT`, `ES-MD`, `US-CA`, `BR,US` | none |
 | `--holiday-categories` | e.g. `public`, `public,optional` | `public` |
 | `--size` | `letter`, `a4`, `eink`, `ipad`, `ipad-mini`, `android`, or `WIDTHxHEIGHT` in points | `letter` |
 | `--week-start` | `mon` (ISO week numbers), `sun` (the week with Jan 1 is week 1) | `mon` |
-| `--day-pages` | `full` (day, notes, 2 meetings) · `standard` (day, notes) · `minimal` (day) · or a list like `day,meeting` | `full` |
+| `--day-pages` | `full` (day, notes, 2 meetings) · `standard` (day, notes) · `minimal` (day) · or a list like `day,meeting,reading` | `full` (focus: `minimal`) |
 | `--style` | `ruled`, `dots`, `grid` | `ruled` |
-| `--hours` | e.g. `7-21`: the day page gets an hourly schedule | off (free "plan" column) |
+| `--hours` | e.g. `7-21`: the day page gets an hourly schedule; `off` turns it off | off (free "plan" column); focus: `8-20` |
 | `--left-handed` | put the month tabs on the left edge | off |
+| `--reading` | `off`, `bible-devotional` (curated verses), `bible-continuous` (NT + Psalms + Proverbs), `stoic` (Marcus Aurelius, Seneca, Epictetus) | `off` |
+| `--reading-mode` | `compact` (verse on day page + weekly study page), `page` (full daily reading page + weekly page), `weekly` (weekly page only) | `compact` |
+| `--reading-style` | `minimal` (open reflection space), `guided` (3 themed reflection prompts) | `minimal` |
 | `-o`, `--output` | output file (with `--preview`: output folder) | `planner-YEAR-LANG.pdf` (`preview/`) |
-| `--preview` | render page types to PNG instead of the PDF: `index`, `month`, `week`, `day`, `notes`, `meeting`, `checkin`, a list, or `all` | off |
+| `--preview` | render page types to PNG instead of the PDF: `index`, `month`, `week`, `day`, `notes`, `meeting`, `reading`, `checkin`, `reading_week`, `setup` and `restart` (focus), a list, or `all` | off |
 | `--preview-date` | date shown in month/week/day previews, e.g. `2027-04-21` | first holiday, else the 2nd week |
 
 ### Page sizes
@@ -215,7 +261,7 @@ Ask it to show you the rendered pages before you accept a change.
 
 ```bash
 pip install -e ".[dev]"
-pytest                        # ~2 min: calendar checks 2020–2040, CLI, interface, 4 full builds
+pytest                        # ~2 min: calendar checks 2020–2040, CLI, interface, 5 full builds
 ```
 
 Generated PDFs are git-ignored. Build them locally or attach them to a GitHub release.

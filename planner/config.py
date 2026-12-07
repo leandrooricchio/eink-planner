@@ -19,9 +19,22 @@ DAY_PAGE_PRESETS = {
     "standard": ("day", "notes"),
     "minimal":  ("day",),
 }
-DAY_PAGE_KINDS = ("day", "notes", "meeting")
+DAY_PAGE_KINDS = ("day", "notes", "meeting", "reading")
 STYLES = ("ruled", "dots", "grid")
 WEEK_STARTS = {"mon": 0, "sun": 6}
+READING_PLANS = ("bible-devotional", "bible-continuous", "stoic")
+READING_STYLES = ("minimal", "guided")
+READING_MODES = ("compact", "page", "weekly")
+
+# "classic" = the original planner. "focus" = a lighter edition for people who struggle to keep
+# using a planner (e.g. ADHD): setup + restart pages, a Top-3 day page, a blame-free weekly
+# review. See docs/focus.md for the research behind each element.
+EDITIONS = ("classic", "focus")
+# Defaults that depend on the edition (used when --day-pages / --hours are not given).
+EDITION_DEFAULTS = {
+    "classic": {"day_pages": DAY_PAGE_PRESETS["full"], "hours": None},
+    "focus":   {"day_pages": DAY_PAGE_PRESETS["minimal"], "hours": (8, 20)},
+}
 
 
 @dataclass
@@ -37,6 +50,10 @@ class Config:
     holidays: tuple = ()                # e.g. ("BR", "BR-SP", "US-CA")
     holiday_categories: tuple = ("public",)
     output: str = None
+    edition: str = "classic"
+    reading: str = None                 # None/"off", or one of READING_PLANS
+    reading_style: str = "minimal"      # "minimal" or "guided"
+    reading_mode: str = "compact"       # "compact" (on day + weekly), "page" (daily + weekly), "weekly"
 
     def __post_init__(self):
         w, h = self.size
@@ -47,6 +64,23 @@ class Config:
             raise ValueError("day pages must include 'day' (calendars link to it)")
         if self.style not in STYLES:
             raise ValueError(f"style must be one of {', '.join(STYLES)}")
+        if self.edition not in EDITIONS:
+            raise ValueError(f"edition must be one of {', '.join(EDITIONS)}")
+        if self.reading == "off":
+            self.reading = None
+        if self.reading is not None and self.reading not in READING_PLANS:
+            raise ValueError(f"reading must be off or one of {', '.join(READING_PLANS)}")
+        if self.reading_style not in READING_STYLES:
+            raise ValueError(f"reading style must be one of {', '.join(READING_STYLES)}")
+        if self.reading_mode not in READING_MODES:
+            raise ValueError(f"reading mode must be one of {', '.join(READING_MODES)}")
+        if "reading" in self.day_pages and not self.reading:
+            raise ValueError("day pages: 'reading' requires --reading <plan>")
+        if self.reading:
+            if self.reading_mode == "page" and "reading" not in self.day_pages:
+                self.day_pages = self.day_pages + ("reading",)
+            elif "reading" in self.day_pages and self.reading_mode == "compact":
+                self.reading_mode = "page"
 
 
 def default_year(today=None):
@@ -74,15 +108,17 @@ def parse_day_pages(s):
     if bad or not items:
         raise ValueError(f"day pages: use {', '.join(DAY_PAGE_PRESETS)} or a comma list of "
                          f"{', '.join(DAY_PAGE_KINDS)} (got {s!r})")
-    if items.count("day") != 1 or items.count("notes") > 1:
-        raise ValueError("day pages: include 'day' exactly once and 'notes' at most once")
+    if items.count("day") != 1 or items.count("notes") > 1 or items.count("reading") > 1:
+        raise ValueError("day pages: include 'day' exactly once, and 'notes'/'reading' at most once")
     return items
 
 
 def parse_hours(s):
+    if s.strip().lower() in ("off", "none", "no"):
+        return ()                       # explicit "no hourly schedule" (overrides an edition default)
     m = re.fullmatch(r"\s*(\d{1,2})\s*-\s*(\d{1,2})\s*", s)
     if not m:
-        raise ValueError(f"hours must look like 7-21 (got {s!r})")
+        raise ValueError(f"hours must look like 7-21, or off (got {s!r})")
     a, b = int(m.group(1)), int(m.group(2))
     if not (0 <= a < b <= 23) or b - a > 17:
         raise ValueError("hours: need 0 <= start < end <= 23 and at most 18 rows (e.g. 7-21)")

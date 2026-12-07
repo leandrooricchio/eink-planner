@@ -1,4 +1,5 @@
 """Drawing context and primitives shared by all page renderers."""
+import math
 from datetime import timedelta
 
 import pymupdf
@@ -13,7 +14,7 @@ LIGHT = (0.72, 0.72, 0.72)
 HAIR  = (0.82, 0.82, 0.82)
 FILL  = (0.92, 0.92, 0.90)
 DOT   = (0.78, 0.78, 0.78)
-SERIF, SERIF_B = "times-roman", "times-bold"
+SERIF, SERIF_B, SERIF_I = "times-roman", "times-bold", "times-italic"
 SANS, SANS_B = "helv", "hebo"
 LETTER_H = 792          # reference height the layout was designed on
 
@@ -56,8 +57,9 @@ def wrap(t, f, s, maxw, maxlines):
 class Ctx:
     """Everything a renderer needs: config, locale, calendar, holidays and page geometry."""
 
-    def __init__(self, cfg, loc, cal, hol, links=True):
+    def __init__(self, cfg, loc, cal, hol, links=True, readings=None):
         self.cfg, self.t, self.cal, self.hol = cfg, loc, cal, hol
+        self.readings = readings
         self.links = links                  # False for single-page previews (no targets exist)
         self.year = cfg.year
         self.W, self.H = cfg.size
@@ -107,6 +109,24 @@ class Ctx:
     def circle(self, page, cx, cy, r, color=None, fill=None, w=1):
         self.sh.draw_circle(pymupdf.Point(cx, cy), r)
         self.sh.finish(color=color, fill=fill, width=w)
+
+    def restart_icon(self, page, cx, cy, r=4.6, color=INK, w=0.9):
+        """Circular arrow (vector; the fonts have no glyph for it): an arc that runs
+        counter-clockwise from the top round to the right side, with an arrowhead at its end."""
+        def pt(deg, rad=r):
+            a = math.radians(deg)
+            return pymupdf.Point(cx + rad * math.cos(a), cy - rad * math.sin(a))
+        sh = self.sh
+        sh.draw_polyline([pt(a) for a in range(100, 381, 10)])
+        sh.finish(color=color, width=w, closePath=False)
+        end = math.radians(380)
+        tx, ty = -math.sin(end), -math.cos(end)        # on-screen tangent (y grows downward)
+        e = pt(380)
+        tip = pymupdf.Point(e.x + tx * 1.6, e.y + ty * 1.6)
+        nx, ny = -ty, tx
+        sh.draw_polyline([pymupdf.Point(tip.x - tx * 3 + nx * 2.4, tip.y - ty * 3 + ny * 2.4), tip,
+                          pymupdf.Point(tip.x - tx * 3 - nx * 2.4, tip.y - ty * 3 - ny * 2.4)])
+        sh.finish(color=color, width=w, closePath=False)
 
     def link(self, page, rect, target):
         if not self.links:
@@ -202,7 +222,13 @@ class Ctx:
         cx = x0 + TAB_W / 2  # home icon: three short bars
         for yy in (12.5, 16, 19.5):
             self.hline(page, cx - 5, cx + 5, yy, c=INK, w=0.9)
-        self.link(page, pymupdf.Rect(x0, 0, x1, top), ("index",))
+        if self.cfg.edition == "focus":
+            # focus edition: a "restart" button under the home icon, on every page
+            self.restart_icon(page, cx, 41)
+            self.link(page, pymupdf.Rect(x0, 0, x1, 29), ("index",))
+            self.link(page, pymupdf.Rect(x0, 29, x1, top), ("restart",))
+        else:
+            self.link(page, pymupdf.Rect(x0, 0, x1, top), ("index",))
 
     def daystrip(self, page, mo, active_day=None):
         from datetime import date
@@ -251,6 +277,8 @@ class Ctx:
                     label = t.tab_day
                 elif kind[0] == "notes":
                     label = t.tab_notes
+                elif kind[0] == "reading":
+                    label = t.tab_reading
                 else:
                     label = t.tab_meeting if cal.n_meetings == 1 else f"{t.tab_meeting} {kind[1]}"
                 tabs.append((label, (kind[0], d) + kind[1:], kind == active, 46))
@@ -264,13 +292,27 @@ class Ctx:
 
     def week_tabs(self, page, wi, active):
         t = self.t
-        w2 = max(74, tlen(t.tab_checkin, SANS, 6.5) + 12)
-        w1 = max(72, tlen(t.tab_planner, SANS, 6.5) + 12)
-        x2 = self.R - w2
-        x1 = x2 - 4 - w1
-        self.tab(page, x1, 26, w1, 16, t.tab_planner, ("week", wi), active=(active == "week"))
-        self.tab(page, x2, 26, w2, 16, t.tab_checkin, ("checkin", wi), active=(active == "checkin"))
-        return x1
+        if not self.cal.has_weekly_reading:
+            w2 = max(74, tlen(t.tab_checkin, SANS, 6.5) + 12)
+            w1 = max(72, tlen(t.tab_planner, SANS, 6.5) + 12)
+            x2 = self.R - w2
+            x1 = x2 - 4 - w1
+            self.tab(page, x1, 26, w1, 16, t.tab_planner, ("week", wi), active=(active == "week"))
+            self.tab(page, x2, 26, w2, 16, t.tab_checkin, ("checkin", wi), active=(active == "checkin"))
+            return x1
+        tabs = [
+            (t.tab_planner, ("week", wi), active == "week", 62),
+            (t.tab_checkin, ("checkin", wi), active == "checkin", 62),
+            (t.tab_reading_week, ("reading_week", wi), active == "reading_week", 62),
+        ]
+        g = 4
+        widths = [max(mw, tlen(lab, SANS, 6.5) + 10) for lab, _, _, mw in tabs]
+        x0 = self.R - sum(widths) - g * (len(tabs) - 1)
+        x = x0
+        for (lab, target, act, _), w in zip(tabs, widths):
+            self.tab(page, x, 26, w, 16, lab, target, active=act)
+            x += w + g
+        return x0
 
     def holiday_names(self, d):
         return " / ".join(self.hol.get(d, []))
