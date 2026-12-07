@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eink-planner — Hyperlinked PDF planners for e-ink &amp; tablets</title>
+<meta name="description" content="Open-source generator for lightweight, fully hyperlinked annual planner PDFs for reMarkable, Kindle Scribe, Boox, Supernote, iPad and Android tablets. EN / PT / ES, holidays, Focus edition, daily Bible &amp; Stoic readings.">
+<script>
+  (function () {
+    var th = "auto";
+    try { th = localStorage.getItem("eink-planner-site-theme") || "auto"; } catch (e) {}
+    if (th !== "auto") document.documentElement.dataset.theme = th;
+  })();
+</script>
+<style>
+  :root {
+    --ink: #262624; --grey: #6b6b66; --light: #b8b8b2; --hair: #e0dfd9;
+    --fill: #eeede8; --bg: #fafaf7; --card: #ffffff; --accent: #2c352d;
+  }
+  :root { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark;
+    --ink: #ecece6; --grey: #a3a39c; --light: #63635d; --hair: #343431;
+    --fill: #292926; --bg: #171715; --card: #20201d; --accent: #dce2da; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { color-scheme: dark;
+      --ink: #ecece6; --grey: #a3a39c; --light: #63635d; --hair: #343431;
+      --fill: #292926; --bg: #171715; --card: #20201d; --accent: #dce2da; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15.5px/1.6 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* Topbar */
+  header { border-bottom: 1px solid var(--hair); background: var(--bg); position: sticky; top: 0; z-index: 5; }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+         padding: 14px 0; flex-wrap: wrap; }
+  .brand { font: 400 24px/1 "Times New Roman", Times, Georgia, serif; text-decoration: none;
+           letter-spacing: .4px; display: flex; align-items: baseline; gap: 8px; }
+  .brand small { font: 500 11px/1 system-ui, sans-serif; color: var(--grey); text-transform: uppercase;
+                 letter-spacing: .12em; }
+  .nav-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .nav-links { display: flex; gap: 16px; margin-right: 6px; font-size: 13.5px; color: var(--grey); }
+  .nav-links a { text-decoration: none; }
+  .nav-links a:hover { color: var(--ink); }
+  .pill, .langbar button {
+    border: 1px solid var(--hair); background: none; color: var(--grey); border-radius: 5px;
+    cursor: pointer; font: inherit; font-size: 12.5px; padding: 4px 10px; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill:hover, .langbar button:hover { border-color: var(--light); color: var(--ink); }
+  .langbar { display: flex; gap: 4px; }
+  .langbar button.on { background: var(--fill); color: var(--ink); border-color: var(--light); }
+
+  /* Hero */
+  .hero { padding: 56px 0 48px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+          gap: 40px; align-items: center; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding: 36px 0; } }
+  .eyebrow { font-size: 11.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+             color: var(--grey); margin-bottom: 12px; }
+  h1 { font: 400 clamp(34px, 4.4vw, 50px)/1.08 "Times New Roman", Times, Georgia, serif;
+       margin: 0 0 16px; letter-spacing: -.01em; }
+  .lead { font-size: 17px; color: var(--grey); margin: 0 0 26px; max-width: 52ch; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+         padding: 11px 18px; border-radius: 6px; font: 600 14.5px/1 system-ui, sans-serif;
+         text-decoration: none; cursor: pointer; border: 1px solid var(--accent);
+         background: var(--accent); color: var(--bg); }
+  .btn.secondary { background: none; color: var(--ink); border-color: var(--light); font-weight: 500; }
+  .btn.secondary:hover { border-color: var(--ink); }
+  .btn.small { font-size: 12.5px; padding: 6px 12px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px 26px; font-size: 13px; color: var(--grey);
+           padding-top: 16px; border-top: 1px solid var(--hair); }
+  .stats strong { color: var(--ink); font-weight: 600; }
+
+  /* Showcase card */
+  .showcase { background: var(--card); border: 1px solid var(--hair); border-radius: 10px;
+              padding: 16px; box-shadow: 0 2px 14px rgba(0, 0, 0, .04); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+  .tabs button { border: 1px solid var(--hair); background: none; color: var(--grey);
+                 border-radius: 4px; padding: 4px 9px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .tabs button.on { background: var(--fill); color: var(--ink); border-color: var(--light); font-weight: 500; }
+  .frame { background: #fff; border: 1px solid var(--hair); border-radius: 4px; overflow: hidden;
+           aspect-ratio: 612 / 792; cursor: zoom-in; }
+  .frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .cap { margin-top: 8px; font-size: 12.5px; color: var(--grey); display: flex; justify-content: space-between; gap: 8px; }
+
+  /* Sections */
+  section.block { padding: 48px 0; border-top: 1px solid var(--hair); }
+  h2 { font: 400 28px/1.15 "Times New Roman", Times, Georgia, serif; margin: 0 0 8px; }
+  .sec-sub { color: var(--grey); margin: 0 0 26px; max-width: 62ch; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 920px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .grid4 { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--hair); border-radius: 8px; padding: 18px 20px; }
+  .card h3 { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+             margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1.5px solid var(--ink); }
+  .card p { margin: 0; font-size: 14px; color: var(--grey); }
+
+  /* Gallery */
+  .gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 900px) { .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .gallery { grid-template-columns: 1fr; } }
+  .gitem { background: var(--card); border: 1px solid var(--hair); border-radius: 8px; padding: 10px;
+           cursor: zoom-in; transition: border-color .15s; }
+  .gitem:hover { border-color: var(--light); }
+  .gitem .frame { aspect-ratio: 612 / 792; }
+  .gitem .glabel { margin-top: 8px; font-size: 13px; font-weight: 500; }
+  .gitem .gtag { font-size: 11.5px; color: var(--grey); }
+
+  /* Builder */
+  .builder { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 20px; align-items: start; }
+  @media (max-width: 860px) { .builder { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--hair); border-radius: 8px; padding: 20px; }
+  .panel h3 { font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+              margin: 0 0 14px; padding-bottom: 6px; border-bottom: 1.5px solid var(--ink); }
+  .row { display: grid; grid-template-columns: 165px minmax(0, 1fr); gap: 8px 14px;
+         align-items: center; margin-bottom: 12px; }
+  .row:last-child { margin-bottom: 0; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  .lbl { color: var(--grey); font-size: 13.5px; }
+  select, input[type=number], input[type=text] {
+    font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--light);
+    border-radius: 5px; padding: 6px 8px; width: 100%; }
+  input[type=number] { width: 108px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg label { border: 1px solid var(--hair); border-radius: 5px; padding: 5px 10px; cursor: pointer;
+               font-size: 13.5px; display: flex; gap: 6px; align-items: center; }
+  .seg label:has(input:checked) { background: var(--fill); border-color: var(--light); }
+  .seg input { margin: 0; accent-color: var(--accent); }
+  .check { display: flex; gap: 8px; align-items: center; cursor: pointer; font-size: 14px; }
+  .check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  .hidden { display: none !important; }
+  pre { background: var(--fill); border-radius: 6px; padding: 12px 14px; margin: 10px 0 12px;
+        white-space: pre-wrap; overflow-wrap: break-word; font: 12.5px/1.55 ui-monospace, Menlo, Consolas, monospace; }
+  .hint { font-size: 12.5px; color: var(--grey); }
+  .steps { margin: 14px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--grey); }
+  .steps li { margin-bottom: 6px; }
+  .steps code { background: var(--fill); padding: 1px 5px; border-radius: 3px; color: var(--ink);
+                font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+
+  /* Zoom */
+  .zoom { position: fixed; inset: 0; background: rgba(0, 0, 0, .75); display: flex; align-items: center;
+          justify-content: center; z-index: 20; cursor: zoom-out; padding: 2vh; }
+  .zoom img { max-height: 95vh; max-width: 95vw; background: #fff; box-shadow: 0 6px 32px rgba(0, 0, 0, .45); }
+
+  /* Footer */
+  footer { border-top: 1px solid var(--hair); padding: 22px 0 36px; font-size: 13px; color: var(--grey); }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px 18px; flex-wrap: wrap; }
+  footer a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--hair); }
+  footer a:hover { border-bottom-color: var(--ink); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#">eink-planner <small>MIT</small></a>
+    <div class="nav-right">
+      <nav class="nav-links">
+        <a href="#features" data-t="nav_features"></a>
+        <a href="#gallery" data-t="nav_gallery"></a>
+        <a href="#builder" data-t="nav_builder"></a>
+      </nav>
+      <button type="button" class="pill" id="theme"><span id="themeico"></span><span id="themelbl"></span></button>
+      <div class="langbar" id="langbar">
+        <button type="button" data-l="en">EN</button>
+        <button type="button" data-l="pt">PT</button>
+        <button type="button" data-l="es">ES</button>
+      </div>
+      <a class="pill" href="https://github.com/leandrooricchio/eink-planner" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow" data-t="eyebrow"></div>
+      <h1 data-t="hero_title"></h1>
+      <p class="lead" data-t="hero_lead"></p>
+      <div class="cta">
+        <a class="btn" href="#builder" data-t="cta_build"></a>
+        <a class="btn secondary" href="https://github.com/leandrooricchio/eink-planner/releases/latest" target="_blank" rel="noopener" data-t="cta_releases"></a>
+        <a class="btn secondary" href="https://github.com/leandrooricchio/eink-planner" target="_blank" rel="noopener" data-t="cta_github"></a>
+      </div>
+      <div class="stats">
+        <span><strong>~1–2 MB</strong> <span data-t="st_size"></span></span>
+        <span><strong>EN · PT · ES</strong> <span data-t="st_langs"></span></span>
+        <span><strong>100%</strong> <span data-t="st_offline"></span></span>
+        <span><strong>MIT</strong> <span data-t="st_license"></span></span>
+      </div>
+    </div>
+
+    <div class="showcase">
+      <div class="tabs" id="herotabs"></div>
+      <div class="frame" id="heroframe"><img id="heroimg" src="previews/classic-day.png" alt=""></div>
+      <div class="cap">
+        <span id="herocap"></span>
+        <span data-t="click_zoom"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="features">
+    <h2 data-t="f_title"></h2>
+    <p class="sec-sub" data-t="f_sub"></p>
+    <div class="grid4">
+      <div class="card"><h3 data-t="f1_h"></h3><p data-t="f1_p"></p></div>
+      <div class="card"><h3 data-t="f2_h"></h3><p data-t="f2_p"></p></div>
+      <div class="card"><h3 data-t="f3_h"></h3><p data-t="f3_p"></p></div>
+      <div class="card"><h3 data-t="f4_h"></h3><p data-t="f4_p"></p></div>
+    </div>
+  </section>
+
+  <section class="block" id="gallery">
+    <h2 data-t="g_title"></h2>
+    <p class="sec-sub" data-t="g_sub"></p>
+    <div class="tabs" id="gfilters"></div>
+    <div class="gallery" id="ggrid"></div>
+  </section>
+
+  <section class="block" id="builder">
+    <h2 data-t="b_title"></h2>
+    <p class="sec-sub" data-t="b_sub"></p>
+    <div class="builder">
+      <form class="panel" id="bf" onsubmit="return false">
+        <h3 data-t="b_opts"></h3>
+        <div class="row"><label class="lbl" for="byear" data-t="year"></label>
+          <input type="number" id="byear" min="1900" max="2200" value="2027"></div>
+        <div class="row"><label class="lbl" for="blang" data-t="lang"></label>
+          <select id="blang"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select></div>
+        <div class="row"><span class="lbl" data-t="edition"></span>
+          <div class="seg">
+            <label><input type="radio" name="ed" value="classic" checked><span data-t="ed_classic"></span></label>
+            <label><input type="radio" name="ed" value="focus"><span data-t="ed_focus"></span></label>
+          </div></div>
+        <div class="row"><label class="lbl" for="bsize" data-t="size"></label>
+          <select id="bsize">
+            <option value="letter">US Letter (print)</option>
+            <option value="a4">A4 (print)</option>
+            <option value="eink">E-ink 3:4 (reMarkable, Kindle Scribe, Boox, Supernote)</option>
+            <option value="ipad">iPad / iPad Air / iPad Pro 11"</option>
+            <option value="ipad-mini">iPad mini</option>
+            <option value="android">Android tablet (16:10)</option>
+          </select></div>
+        <div class="row"><span class="lbl" data-t="day_pages"></span>
+          <div class="seg">
+            <label><input type="radio" name="dp" value="full" checked><span data-t="dp_full"></span></label>
+            <label><input type="radio" name="dp" value="standard"><span data-t="dp_standard"></span></label>
+            <label><input type="radio" name="dp" value="minimal"><span data-t="dp_minimal"></span></label>
+          </div></div>
+        <div class="row"><span class="lbl" data-t="style"></span>
+          <div class="seg">
+            <label><input type="radio" name="st" value="ruled" checked><span data-t="ruled"></span></label>
+            <label><input type="radio" name="st" value="dots"><span data-t="dots"></span></label>
+            <label><input type="radio" name="st" value="grid"><span data-t="grid"></span></label>
+          </div></div>
+        <div class="row"><label class="lbl" for="breading" data-t="reading"></label>
+          <select id="breading">
+            <option value="off" data-t="rd_off"></option>
+            <option value="bible-devotional" data-t="rd_bible_dev"></option>
+            <option value="bible-continuous" data-t="rd_bible_cont"></option>
+            <option value="stoic" data-t="rd_stoic"></option>
+          </select></div>
+        <div class="row hidden" id="rmrow"><span class="lbl" data-t="rd_mode"></span>
+          <div class="seg">
+            <label><input type="radio" name="rm" value="compact" checked><span data-t="rm_compact"></span></label>
+            <label><input type="radio" name="rm" value="page"><span data-t="rm_page"></span></label>
+            <label><input type="radio" name="rm" value="weekly"><span data-t="rm_weekly"></span></label>
+          </div></div>
+        <div class="row hidden" id="rsrow"><span class="lbl" data-t="rd_style"></span>
+          <div class="seg">
+            <label><input type="radio" name="rs" value="minimal" checked><span data-t="rs_minimal"></span></label>
+            <label><input type="radio" name="rs" value="guided"><span data-t="rs_guided"></span></label>
+          </div></div>
+        <div class="row"><label class="lbl" for="bhol" data-t="holidays"></label>
+          <input type="text" id="bhol" placeholder="BR, BR-SP, US, ES-MD…"></div>
+        <div class="row"><span class="lbl" data-t="more"></span>
+          <div class="seg">
+            <label class="check"><input type="checkbox" id="bsun"><span data-t="sun_start"></span></label>
+            <label class="check"><input type="checkbox" id="bleft"><span data-t="left_hand"></span></label>
+          </div></div>
+      </form>
+
+      <div class="panel">
+        <h3 data-t="b_cmd"></h3>
+        <div class="hint" data-t="b_cmd_hint"></div>
+        <pre id="cmdout"></pre>
+        <div class="cta" style="margin-bottom:0">
+          <button type="button" class="btn small" id="copybtn" data-t="copy"></button>
+          <a class="btn secondary small" href="https://github.com/leandrooricchio/eink-planner#quick-start" target="_blank" rel="noopener" data-t="docs_link"></a>
+        </div>
+        <ol class="steps">
+          <li data-t="step1"></li>
+          <li data-t="step2"></li>
+          <li data-t="step3"></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span><span data-t="credits_by"></span> <a href="https://github.com/leandrooricchio" target="_blank" rel="noopener">Leandro Oricchio (@leandrooricchio)</a> · <a href="https://github.com/leandrooricchio/eink-planner" target="_blank" rel="noopener">github.com/leandrooricchio/eink-planner</a></span>
+    <span data-t="foot_license"></span>
+  </div>
+</footer>
+
+<div class="zoom hidden" id="zoom"><img id="zoomimg" alt=""></div>
+
+<script>
+const T = {
+  en: {
+    nav_features: "Features", nav_gallery: "Gallery", nav_builder: "Command builder",
+    eyebrow: "Open-source PDF generator for e-ink & tablets",
+    hero_title: "A calm, hyperlinked annual planner built for e-ink.",
+    hero_lead: "Generate a lightweight PDF tailored to your device, language, holidays, Focus workflow, and optional daily Bible or Stoic readings — completely offline.",
+    cta_build: "Build your command", cta_releases: "Sample PDFs", cta_github: "View on GitHub",
+    st_size: "full year PDF", st_langs: "languages", st_offline: "offline & private", st_license: "open source",
+    click_zoom: "Click to enlarge",
+    f_title: "Designed for writing, not clutter",
+    f_sub: "Every date, month tab, and week strip is linked. Uses built-in PDF fonts so a 1,500-page year stays tiny and crisp on e-ink screens.",
+    f1_h: "Hyperlinked navigation", f1_p: "Jump between index, 12 month calendars, weekly spreads, daily pages, notes, meetings, and weekly check-ins with a single tap.",
+    f2_h: "Focus edition", f2_p: "Research-informed layout for people who tend to drop planners: Top-3 day page, one-tap Restart page, and a blame-free weekly review.",
+    f3_h: "Bible & Stoic readings", f3_p: "Optional daily verse or maxim plus a deeper weekly study page — Bible Devotional, Bible Continuous (NT + Psalms + Proverbs), or Stoicism, in Minimal or Guided layouts.",
+    f4_h: "Every device & country", f4_p: "Presets for reMarkable, Kindle Scribe, Boox, Supernote, iPad, Android, A4 and Letter; left-handed mode; holidays for 100+ countries.",
+    g_title: "Page gallery", g_sub: "Real pages rendered directly by eink-planner. Click any page to inspect it at full size.",
+    gf_all: "All", gf_classic: "Classic", gf_focus: "Focus", gf_bible: "Bible", gf_stoic: "Stoic",
+    b_title: "Build your planner command",
+    b_sub: "Pick your options below and run the command locally (or launch the local graphical UI with ./run.sh ui).",
+    b_opts: "Options", b_cmd: "Command line", b_cmd_hint: "Run this in the cloned repository folder (use run.bat on Windows):",
+    year: "Year", lang: "Language", edition: "Edition", ed_classic: "Classic", ed_focus: "Focus",
+    size: "Device / size", day_pages: "Pages per day", dp_full: "Full", dp_standard: "Day + notes", dp_minimal: "Day only",
+    style: "Writing area", ruled: "Ruled", dots: "Dots", grid: "Grid",
+    reading: "Daily reading", rd_off: "— none —",
+    rd_bible_dev: "Bible — Devotional", rd_bible_cont: "Bible — Continuous (NT + Psalms + Proverbs)", rd_stoic: "Stoicism",
+    rd_mode: "Placement", rm_compact: "Day verse + weekly", rm_page: "Daily page + weekly", rm_weekly: "Weekly only",
+    rd_style: "Reflection", rs_minimal: "Minimal", rs_guided: "Guided",
+    holidays: "Holidays (code)", more: "Extra", sun_start: "Sunday start", left_hand: "Left-handed",
+    copy: "Copy command", copied: "Copied!", docs_link: "Quick start guide",
+    step1: "Clone the repo: git clone https://github.com/leandrooricchio/eink-planner.git",
+    step2: "Run the command above — or run ./run.sh ui to open the local web interface with live previews.",
+    step3: "Copy the generated PDF to your reMarkable, Kindle Scribe, Boox, Supernote, iPad, or Android tablet.",
+    credits_by: "Created by", foot_license: "MIT License · BSB (CC0) · Bíblia Livre (CC BY 3.0 BR) · RV1909 (PD)",
+    theme_auto: "Auto", theme_light: "Light", theme_dark: "Dark",
+  },
+  pt: {
+    nav_features: "Recursos", nav_gallery: "Galeria", nav_builder: "Montar comando",
+    eyebrow: "Gerador open-source de PDFs para e-ink e tablets",
+    hero_title: "Um planner anual leve e com links, feito para e-ink.",
+    hero_lead: "Gere um PDF sob medida para seu aparelho, idioma, feriados, edição Foco e leituras diárias opcionais da Bíblia ou Estoicismo — 100% offline.",
+    cta_build: "Montar comando", cta_releases: "PDFs prontos", cta_github: "Ver no GitHub",
+    st_size: "ano inteiro", st_langs: "idiomas", st_offline: "offline e privado", st_license: "código aberto",
+    click_zoom: "Clique para ampliar",
+    f_title: "Feito para escrever, sem ruído",
+    f_sub: "Cada data, aba de mês e barra de semana tem link. Usa fontes nativas de PDF para um ano inteiro (~1.500 páginas) ficar leve e nítido em telas e-ink.",
+    f1_h: "Navegação por links", f1_p: "Pule entre índice, 12 calendários mensais, semanas, dias, notas, reuniões e revisões semanais com um toque.",
+    f2_h: "Edição Foco", f2_p: "Layout inspirado em pesquisas para quem costuma abandonar planners: página do dia Top 3, botão Recomeçar em toda página e revisão semanal sem culpa.",
+    f3_h: "Bíblia e Estoicismo", f3_p: "Versículo ou máxima diária + página semanal aprofundada — Bíblia Devocional, Bíblia Contínua (NT + Salmos + Provérbios) ou Estoicismo, nos estilos Minimalista ou Guiada.",
+    f4_h: "Qualquer aparelho", f4_p: "Tamanhos para reMarkable, Kindle Scribe, Boox, Supernote, iPad, Android, A4 e Carta; modo canhoto; feriados de mais de 100 países.",
+    g_title: "Galeria de páginas", g_sub: "Páginas reais geradas pelo eink-planner. Clique em qualquer página para ver em tamanho grande.",
+    gf_all: "Todas", gf_classic: "Clássica", gf_focus: "Foco", gf_bible: "Bíblia", gf_stoic: "Estoicismo",
+    b_title: "Monte seu comando",
+    b_sub: "Escolha suas opções abaixo e rode localmente (ou abra a interface gráfica local com ./run.sh ui).",
+    b_opts: "Opções", b_cmd: "Linha de comando", b_cmd_hint: "Rode dentro da pasta clonada do repositório (no Windows, use run.bat):",
+    year: "Ano", lang: "Idioma", edition: "Edição", ed_classic: "Clássica", ed_focus: "Foco",
+    size: "Aparelho / tamanho", day_pages: "Páginas por dia", dp_full: "Completo", dp_standard: "Dia + notas", dp_minimal: "Só o dia",
+    style: "Área de escrita", ruled: "Pautado", dots: "Pontilhado", grid: "Quadriculado",
+    reading: "Leitura diária", rd_off: "— nenhuma —",
+    rd_bible_dev: "Bíblia — Devocional", rd_bible_cont: "Bíblia — Contínua (NT + Salmos + Provérbios)", rd_stoic: "Estoicismo",
+    rd_mode: "Onde incluir", rm_compact: "Versículo no dia + semanal", rm_page: "Página diária + semanal", rm_weekly: "Só semanal",
+    rd_style: "Reflexão", rs_minimal: "Minimalista", rs_guided: "Guiada",
+    holidays: "Feriados (código)", more: "Extra", sun_start: "Semana no domingo", left_hand: "Canhoto",
+    copy: "Copiar comando", copied: "Copiado!", docs_link: "Guia rápido",
+    step1: "Clone o repositório: git clone https://github.com/leandrooricchio/eink-planner.git",
+    step2: "Rode o comando acima — ou rode ./run.sh ui para abrir a interface web local com preview ao vivo.",
+    step3: "Copie o PDF gerado para o seu reMarkable, Kindle Scribe, Boox, Supernote, iPad ou tablet Android.",
+    credits_by: "Criado por", foot_license: "Licença MIT · BSB (CC0) · Bíblia Livre (CC BY 3.0 BR) · RV1909 (DP)",
+    theme_auto: "Auto", theme_light: "Claro", theme_dark: "Escuro",
+  },
+  es: {
+    nav_features: "Funciones", nav_gallery: "Galería", nav_builder: "Crear comando",
+    eyebrow: "Generador open-source de PDFs para e-ink y tabletas",
+    hero_title: "Una agenda anual ligera y enlazada, hecha para e-ink.",
+    hero_lead: "Genera un PDF a medida para tu dispositivo, idioma, festivos, edición Foco y lecturas diarias opcionales de la Biblia o Estoicismo — 100% sin conexión.",
+    cta_build: "Crear comando", cta_releases: "PDFs de muestra", cta_github: "Ver en GitHub",
+    st_size: "año completo", st_langs: "idiomas", st_offline: "offline y privado", st_license: "código abierto",
+    click_zoom: "Clic para ampliar",
+    f_title: "Diseñada para escribir, sin distracciones",
+    f_sub: "Cada fecha, pestaña de mes y barra semanal está enlazada. Usa fuentes PDF nativas para que un año entero sea ligero y nítido en pantallas e-ink.",
+    f1_h: "Navegación enlazada", f1_p: "Salta entre índice, 12 meses, vistas semanales, días, notas, reuniones y revisiones semanales con un solo toque.",
+    f2_h: "Edición Foco", f2_p: "Diseño basado en investigaciones para quien suele abandonar agendas: página del día Top 3, botón Recomenzar y revisión semanal sin culpa.",
+    f3_h: "Biblia y Estoicismo", f3_p: "Versículo o máxima diaria + página semanal profunda — Biblia Devocional, Biblia Continua (NT + Salmos + Proverbios) o Estoicismo, en estilo Minimalista o Guiada.",
+    f4_h: "Todos los dispositivos", f4_p: "Tamaños para reMarkable, Kindle Scribe, Boox, Supernote, iPad, Android, A4 y Carta; modo zurdo; festivos de más de 100 países.",
+    g_title: "Galería de páginas", g_sub: "Páginas reales generadas por eink-planner. Haz clic en cualquiera para verla en tamaño completo.",
+    gf_all: "Todas", gf_classic: "Clásica", gf_focus: "Foco", gf_bible: "Biblia", gf_stoic: "Estoicismo",
+    b_title: "Crea tu comando",
+    b_sub: "Elige tus opciones abajo y ejecútalo localmente (o abre la interfaz gráfica local con ./run.sh ui).",
+    b_opts: "Opciones", b_cmd: "Línea de comandos", b_cmd_hint: "Ejecuta esto dentro de la carpeta del repositorio (en Windows, usa run.bat):",
+    year: "Año", lang: "Idioma", edition: "Edición", ed_classic: "Clásica", ed_focus: "Foco",
+    size: "Dispositivo / tamaño", day_pages: "Páginas por día", dp_full: "Completa", dp_standard: "Día + notas", dp_minimal: "Solo día",
+    style: "Área de escritura", ruled: "Rayado", dots: "Puntos", grid: "Cuadrícula",
+    reading: "Lectura diaria", rd_off: "— ninguna —",
+    rd_bible_dev: "Biblia — Devocional", rd_bible_cont: "Biblia — Continua (NT + Salmos + Proverbios)", rd_stoic: "Estoicismo",
+    rd_mode: "Dónde incluir", rm_compact: "Versículo diario + semanal", rm_page: "Página diaria + semanal", rm_weekly: "Solo semanal",
+    rd_style: "Reflexión", rs_minimal: "Minimalista", rs_guided: "Guiada",
+    holidays: "Festivos (código)", more: "Extra", sun_start: "Empieza domingo", left_hand: "Zurdo",
+    copy: "Copiar comando", copied: "¡Copiado!", docs_link: "Guía rápida",
+    step1: "Clona el repositorio: git clone https://github.com/leandrooricchio/eink-planner.git",
+    step2: "Ejecuta el comando de arriba — o ./run.sh ui para abrir la interfaz web local con vista previa en vivo.",
+    step3: "Copia el PDF generado a tu reMarkable, Kindle Scribe, Boox, Supernote, iPad o tableta Android.",
+    credits_by: "Creado por", foot_license: "Licencia MIT · BSB (CC0) · Bíblia Livre (CC BY 3.0 BR) · RV1909 (DP)",
+    theme_auto: "Auto", theme_light: "Claro", theme_dark: "Oscuro",
+  }
+};
+
+const PAGES = [
+  { id: "classic-index", cat: "classic", src: "previews/classic-index.png", en: "Year Index", pt: "Índice anual", es: "Índice anual" },
+  { id: "classic-month", cat: "classic", src: "previews/classic-month.png", en: "Month Calendar", pt: "Calendário mensal", es: "Calendario mensual" },
+  { id: "classic-week",  cat: "classic", src: "previews/classic-week.png",  en: "Week Spread", pt: "Visão semanal", es: "Vista semanal" },
+  { id: "classic-day",   cat: "classic", src: "previews/classic-day.png",   en: "Day Page", pt: "Página do dia", es: "Página del día" },
+  { id: "focus-setup",   cat: "focus",   src: "previews/focus-setup.png",   en: "Focus — My Plan", pt: "Foco — Meu plano", es: "Foco — Mi plan" },
+  { id: "focus-restart", cat: "focus",   src: "previews/focus-restart.png", en: "Focus — Restart", pt: "Foco — Recomeçar", es: "Foco — Recomenzar" },
+  { id: "focus-day",     cat: "focus",   src: "previews/focus-day.png",     en: "Focus — Top 3 Day", pt: "Foco — Dia Top 3", es: "Foco — Día Top 3" },
+  { id: "focus-checkin", cat: "focus",   src: "previews/focus-checkin.png", en: "Focus — Check-in", pt: "Foco — Revisão", es: "Foco — Revisión" },
+  { id: "bible-compact", cat: "bible",   src: "previews/bible-compact.png", en: "Bible — Day Verse", pt: "Bíblia — Versículo no dia", es: "Biblia — Versículo diario" },
+  { id: "bible-daily",   cat: "bible",   src: "previews/bible-daily.png",   en: "Bible — Daily Guided", pt: "Bíblia — Diária guiada", es: "Biblia — Diaria guiada" },
+  { id: "bible-weekly",  cat: "bible",   src: "previews/bible-weekly.png",  en: "Bible — Weekly Study", pt: "Bíblia — Estudo semanal", es: "Biblia — Estudio semanal" },
+  { id: "stoic-daily",   cat: "stoic",   src: "previews/stoic-daily.png",   en: "Stoic — Daily Guided", pt: "Estoicismo — Diária guiada", es: "Estoicismo — Diaria guiada" },
+  { id: "stoic-weekly",  cat: "stoic",   src: "previews/stoic-weekly.png",  en: "Stoic — Weekly Study", pt: "Estoicismo — Semanal", es: "Estoicismo — Semanal" },
+];
+const HERO_IDS = ["classic-day", "classic-month", "focus-day", "bible-weekly", "stoic-daily"];
+
+const $ = (id) => document.getElementById(id);
+const radio = (name) => document.querySelector(`input[name=${name}]:checked`).value;
+let lang = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").slice(0, 2);
+if (!T[lang]) lang = "en";
+let heroId = HERO_IDS[0], gFilter = "all";
+const t = (k) => T[lang][k] ?? T.en[k] ?? k;
+
+const THEMES = ["auto", "light", "dark"];
+const SVG = (b) => `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+const ICONS = {
+  auto: SVG('<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/>'),
+  light: SVG('<circle cx="8" cy="8" r="2.8"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/>'),
+  dark: SVG('<path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/>'),
+};
+let theme = document.documentElement.dataset.theme || "auto";
+
+function applyTheme() {
+  if (theme === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  $("themeico").innerHTML = ICONS[theme];
+  $("themelbl").textContent = t("theme_" + theme);
+}
+
+function zoom(src) {
+  $("zoomimg").src = src;
+  $("zoom").classList.remove("hidden");
+}
+
+function drawHero() {
+  const box = $("herotabs"); box.innerHTML = "";
+  HERO_IDS.forEach((id) => {
+    const p = PAGES.find((x) => x.id === id);
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = p[lang]; b.classList.toggle("on", id === heroId);
+    b.onclick = () => { heroId = id; drawHero(); };
+    box.appendChild(b);
+  });
+  const cur = PAGES.find((x) => x.id === heroId);
+  $("heroimg").src = cur.src;
+  $("heroimg").alt = cur[lang];
+  $("herocap").textContent = cur[lang];
+}
+
+function drawGallery() {
+  const fbox = $("gfilters"); fbox.innerHTML = "";
+  ["all", "classic", "focus", "bible", "stoic"].forEach((f) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = t("gf_" + f); b.classList.toggle("on", f === gFilter);
+    b.onclick = () => { gFilter = f; drawGallery(); };
+    fbox.appendChild(b);
+  });
+  const grid = $("ggrid"); grid.innerHTML = "";
+  PAGES.filter((p) => gFilter === "all" || p.cat === gFilter).forEach((p) => {
+    const el = document.createElement("div"); el.className = "gitem";
+    el.innerHTML = `<div class="frame"><img loading="lazy" src="${p.src}" alt="${p[lang]}"></div>
+      <div class="glabel">${p[lang]}</div><div class="gtag">${t("gf_" + p.cat)}</div>`;
+    el.onclick = () => zoom(p.src);
+    grid.appendChild(el);
+  });
+}
+
+function updateCmd() {
+  const ed = radio("ed");
+  const dfltDp = ed === "focus" ? "minimal" : "full";
+  const rd = $("breading").value;
+  $("rmrow").classList.toggle("hidden", rd === "off");
+  $("rsrow").classList.toggle("hidden", rd === "off");
+
+  const args = ["./run.sh", "--year", $("byear").value || "2027", "--lang", $("blang").value];
+  if (ed !== "classic") args.push("--edition", ed);
+  const hol = $("bhol").value.trim().replace(/\s+/g, "");
+  if (hol) args.push("--holidays", hol);
+  if ($("bsize").value !== "letter") args.push("--size", $("bsize").value);
+  if ($("bsun").checked) args.push("--week-start", "sun");
+  const dp = radio("dp");
+  if (dp !== dfltDp) args.push("--day-pages", dp);
+  const st = radio("st");
+  if (st !== "ruled") args.push("--style", st);
+  if ($("bleft").checked) args.push("--left-handed");
+  if (rd !== "off") {
+    args.push("--reading", rd);
+    const rm = radio("rm"); if (rm !== "compact") args.push("--reading-mode", rm);
+    const rs = radio("rs"); if (rs !== "minimal") args.push("--reading-style", rs);
+  }
+  $("cmdout").textContent = args.join(" ");
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("#langbar button").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
+  applyTheme(); drawHero(); drawGallery(); updateCmd();
+}
+
+$("blang").value = lang;
+document.querySelectorAll("#langbar button").forEach((b) => b.addEventListener("click", () => {
+  const follow = $("blang").value === lang;
+  lang = b.dataset.l;
+  if (follow) $("blang").value = lang;
+  applyLang();
+}));
+$("theme").addEventListener("click", () => {
+  theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+  try { localStorage.setItem("eink-planner-site-theme", theme); } catch {}
+  applyTheme();
+});
+$("heroframe").addEventListener("click", () => zoom($("heroimg").src));
+$("zoom").addEventListener("click", () => $("zoom").classList.add("hidden"));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom").classList.add("hidden"); });
+document.querySelectorAll('input[name="ed"]').forEach((r) => r.addEventListener("change", () => {
+  const focus = radio("ed") === "focus";
+  document.querySelector(`input[name="dp"][value="${focus ? "minimal" : "full"}"]`).checked = true;
+  updateCmd();
+}));
+$("bf").addEventListener("input", updateCmd);
+$("bf").addEventListener("change", updateCmd);
+$("copybtn").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("cmdout").textContent);
+    $("copybtn").textContent = t("copied");
+    setTimeout(() => ($("copybtn").textContent = t("copy")), 1500);
+  } catch {}
+});
+applyLang();
+</script>
+</body>
+</html>

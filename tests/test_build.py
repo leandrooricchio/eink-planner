@@ -145,3 +145,138 @@ def test_en_minimal_leap_year(en_minimal):
     assert st["pages"] == 1 + 12 + 53 * 2 + 366
     _links_ok(doc)
     assert any("29 Tue Feb" in t[1] for t in doc.get_toc())
+
+
+# ---------------- focus edition ----------------
+
+def test_focus_order_and_classic_unchanged():
+    classic = Calendar(2026, 0)
+    assert len(classic.order) == 1 + 12 + 53 * 2 + 365 * 4        # the original 2026 planner
+    assert ("setup",) not in classic.order
+    focus = Calendar(2027, 0, ("day",), "focus")
+    assert focus.order[:13] == classic.order[:13]
+    assert focus.order[13:15] == [("setup",), ("restart",)]     # after index + 12 months
+    assert [it for it in focus.order if it[0] == "month"] == [("month", m) for m in range(1, 13)]
+    assert len(focus.order) == len(Calendar(2027, 0, ("day",)).order) + 2
+
+
+def test_focus_cli_defaults():
+    from planner.cli import config_from_args, make_parser
+    p = make_parser()
+    c = config_from_args(p.parse_args(["--edition", "focus"]))
+    assert c.edition == "focus" and c.day_pages == ("day",) and c.hours == (8, 20)
+    c = config_from_args(p.parse_args(["--edition", "focus", "--day-pages", "standard", "--hours", "off"]))
+    assert c.day_pages == ("day", "notes") and not c.hours
+    c = config_from_args(p.parse_args([]))
+    assert c.edition == "classic" and c.day_pages == ("day", "notes", "meeting", "meeting") and c.hours is None
+    with pytest.raises(ValueError):
+        Config(year=2027, edition="adhd")
+
+
+@pytest.mark.parametrize("lang", ["en", "pt", "es"])
+def test_focus_previews_render(lang):
+    from planner.preview import available_kinds, render_preview
+    cfg = Config(year=2027, lang=lang, edition="focus", day_pages=("day",), hours=(8, 20),
+                 size=SIZES["android"], left_handed=True)
+    _, pngs = render_preview(cfg, dpi=40)
+    assert list(pngs) == available_kinds(("day",), "focus")
+    assert {"setup", "restart"} <= set(pngs)
+
+
+@pytest.fixture(scope="module")
+def pt_focus():
+    pytest.importorskip("holidays")
+    return build_doc(Config(year=2027, lang="pt", holidays=("BR",), edition="focus",
+                            day_pages=("day",), hours=(8, 20)))
+
+
+@pytest.mark.slow
+def test_pt_focus(pt_focus):
+    doc, st = pt_focus
+    assert st["pages"] == 1 + 12 + 2 + 53 * 2 + 365
+    _links_ok(doc)
+    toc = doc.get_toc()
+    assert [t[1] for t in toc[13:15]] == ["Como vou usar este planner", "Recomeçar"]
+    assert "COMO VOU USAR ESTE PLANNER" in _text(doc, 13)
+    assert "RECOMEÇAR" in _text(doc, 14)
+    # every page links back to the restart page (top of the tab column)
+    for pno in (0, 5, 15, 16, 200, doc.page_count - 1):
+        assert 14 in [lk["page"] for lk in doc[pno].get_links()], pno
+    assert 13 in [lk["page"] for lk in doc[0].get_links()]         # index -> "MEU PLANO" (setup)
+    tir = next(t for t in toc if t[1].startswith("21 qua abr"))
+    day = _text(doc, tir[2] - 1)
+    assert "Tiradentes" in day and "TOP 3" in day and "ESTACIONAR" in day
+    assert "Semana nova, começo novo." in _text(doc, 19)    # first check-in: W53 + Jan 1-3 = pages 15-18
+
+
+# ---------------- daily & weekly readings ----------------
+
+@pytest.mark.parametrize("plan", ["bible-devotional", "bible-continuous", "stoic"])
+@pytest.mark.parametrize("lang", ["en", "pt", "es"])
+def test_reading_datasets_complete_and_drawable(plan, lang):
+    from planner.readings import load_readings
+    rd = load_readings(plan, lang, 2027)
+    assert rd is not None
+    assert len(rd._daily) == 366
+    assert len(rd._weekly) == 53
+    d = date(2024, 1, 1)
+    while d.year == 2024:
+        entry = rd.daily(d)
+        assert entry["ref"] and entry["text"]
+        safe_text(entry["ref"], strict=True)
+        safe_text(entry["text"], strict=True)
+        if entry.get("reading"):
+            safe_text(entry["reading"], strict=True)
+        d += timedelta(days=1)
+    for wi in range(53):
+        wk = rd.weekly(wi)
+        assert wk["theme"] and wk["ref"] and wk["text"]
+        safe_text(wk["theme"], strict=True)
+        safe_text(wk["ref"], strict=True)
+        safe_text(wk["text"], strict=True)
+        for item in wk.get("plan", ()):
+            safe_text(item, strict=True)
+
+
+def test_reading_easter_override_and_config():
+    from planner.readings import easter_date, load_readings
+    assert easter_date(2027) == date(2027, 3, 28)
+    rd = load_readings("bible-devotional", "pt", 2027)
+    assert "Isaías 53:5" in rd.daily(date(2027, 3, 26))["ref"]
+    assert "João 11:25-26" in rd.daily(date(2027, 3, 28))["ref"]
+
+    # config rules
+    with pytest.raises(ValueError):
+        Config(year=2027, day_pages=("day", "reading"))       # missing reading plan
+    with pytest.raises(ValueError):
+        Config(year=2027, reading="unknown")
+    c = Config(year=2027, day_pages=("day",), reading="stoic", reading_mode="page")
+    assert c.day_pages == ("day", "reading")
+    c2 = Config(year=2027, day_pages=("day", "reading"), reading="bible-devotional")
+    assert c2.reading_mode == "page"
+
+
+@pytest.mark.parametrize("plan", ["bible-devotional", "bible-continuous", "stoic"])
+@pytest.mark.parametrize("lang", ["en", "pt", "es"])
+def test_reading_previews_render(plan, lang):
+    from planner.preview import available_kinds, render_preview
+    cfg = Config(year=2027, lang=lang, day_pages=("day",), reading=plan,
+                 reading_mode="page", reading_style="guided",
+                 size=SIZES["android"], left_handed=True)
+    _, pngs = render_preview(cfg, ["day", "reading", "reading_week"], dpi=40)
+    assert {"reading", "reading_week"} <= set(available_kinds(cfg.day_pages, cfg.edition, cfg.reading))
+    assert all(p[:8] == b"\x89PNG\r\n\x1a\n" for p in pngs.values())
+
+
+@pytest.mark.slow
+def test_pt_reading_full_build():
+    cfg = Config(year=2027, lang="pt", day_pages=("day",), reading="bible-devotional",
+                 reading_mode="page", reading_style="guided")
+    doc, st = build_doc(cfg)
+    assert st["pages"] == 1 + 12 + 53 * 3 + 365 * 2
+    _links_ok(doc)
+    toc = doc.get_toc()
+    assert any(t[1] == "Leitura da semana" for t in toc)
+    # first daily reading page (after week 0 + day Jan 1)
+    assert "LEITURA DIÁRIA" in _text(doc, 15)
+    assert "OBSERVAÇÃO" in _text(doc, 15)

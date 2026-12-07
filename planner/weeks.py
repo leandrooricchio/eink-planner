@@ -3,9 +3,11 @@ from datetime import date, timedelta
 
 
 class Calendar:
-    def __init__(self, year, week_start=0, day_pages=("day", "notes", "meeting", "meeting")):
+    def __init__(self, year, week_start=0, day_pages=("day", "notes", "meeting", "meeting"),
+                 edition="classic", has_weekly_reading=False):
         self.year = year
         self.ws = week_start
+        self.has_weekly_reading = bool(has_weekly_reading)
         jan1, dec31 = date(year, 1, 1), date(year, 12, 31)
         start = jan1 - timedelta(days=(jan1.weekday() - week_start) % 7)
         # Every week that contains at least one day of the year, so every day gets pages
@@ -30,6 +32,9 @@ class Calendar:
         order = [("index",)]
         for mo in range(1, 13):
             order.append(("month", mo))
+        if edition == "focus":
+            # after the months, so the index + 12 months stay pages 0-12 in every edition
+            order += [("setup",), ("restart",)]
         for i in range(self.nweeks):
             order.append(("week", i))
             for d in self.days_of_week(i):
@@ -37,6 +42,8 @@ class Calendar:
                     for kind in self.day_kinds:
                         order.append((kind[0], d) + kind[1:])
             order.append(("checkin", i))
+            if self.has_weekly_reading:
+                order.append(("reading_week", i))
         self.order = order
         self._index = {item: n for n, item in enumerate(order)}
 

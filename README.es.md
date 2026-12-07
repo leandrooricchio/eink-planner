@@ -28,6 +28,8 @@ pesa pocos MB y se ve nítido con cualquier zoom.
 - **Diseños**: tamaños de página para e-ink y tabletas, semana que empieza en lunes o domingo,
   cantidad de páginas por día, áreas de escritura rayadas / de puntos / cuadriculadas, agenda
   por horas opcional y modo zurdo.
+- **Edición Foco** (`--edition focus`): para quien suele abandonar la agenda, por ejemplo con TDAH.
+  Tiene un día con Top 3, una página Recomenzar y una revisión semanal sin culpa, con base en investigaciones. Ver [abajo](#edición-foco).
 - **Flujo semanal**: `Plan de la semana → [Día → Notas → Reunión 1 → Reunión 2] ×7 → Revisión → siguiente semana`.
 - **Navegación táctil en todas partes**:
   - Los calendarios mensuales llevan a los días y a las semanas.
@@ -36,6 +38,38 @@ pesa pocos MB y se ve nítido con cualquier zoom.
   - Las pestañas de meses (ENE–DIC) y un botón ☰ de inicio están en todas las páginas.
 - **Marcadores del PDF** (índice) para el panel de navegación del lector.
 - **Ligera y rápida**: alrededor de 1 minuto y unos 4 MB para un año completo con todos los tipos de página.
+
+## Edición Foco
+
+Mucha gente empieza una agenda con entusiasmo y la deja en pocas semanas, sobre todo quien
+tiene TDAH. La edición Foco está pensada para quien **vuelve después de días sin abrirla**:
+
+- **Cómo voy a usar esta agenda:** una página que se completa una vez. Define después de qué
+  hábito abres la agenda, la alarma en el móvil y qué hacer cuando la dejes.
+- **Recomenzar:** enlazada desde todas las páginas (la flecha circular arriba). Dice que no
+  rellenes el pasado, que vayas a hoy y que escribas una sola cosa.
+- **Un día con menos tareas:**
+  - Top 3, con la línea 1 marcada "si el día es difícil, solo esta";
+  - un primer paso, y cuándo/dónde empezar;
+  - agenda por horas;
+  - minutos estimados y reales;
+  - un espacio para aparcar distracciones.
+- **Revisión semanal:** "usé la agenda __ de 7 días (cualquier número cuenta)", sin rachas.
+  También tiene un plan para el obstáculo de la semana y una cosa para quitar.
+
+```bash
+./run.sh --edition focus --lang es --holidays ES
+```
+
+| Cómo voy a usarla | Recomenzar | Día | Revisión |
+|---|---|---|---|
+| ![cómo voy a usarla](assets/focus-setup.png) | ![recomenzar](assets/focus-restart.png) | ![día](assets/focus-day.png) | ![revisión](assets/focus-checkin.png) |
+
+**Cada elemento está relacionado con su fuente,** desde ensayos de TCC para adultos con TDAH
+hasta investigaciones sobre hábitos y nuevos comienzos; algunos están marcados como decisión de
+diseño. Las fuentes, el nivel de evidencia de cada elemento y las limitaciones están en
+[docs/focus.es.md](docs/focus.es.md). Es una edición *basada* en
+investigaciones: no se ha probado como agenda y **no es un tratamiento**.
 
 ## Uso rápido
 
@@ -107,6 +141,15 @@ eink-planner --lang es --size eink --day-pages standard --style dots --hours 7-2
 # Zurdo, con nombre de archivo propio
 eink-planner --lang es --left-handed -o mi-agenda.pdf
 
+# Devocional bíblico (versículo en el día + página semanal guiada)
+eink-planner --lang es --reading bible-devotional --reading-style guided
+
+# Lectura continua de la Biblia (NT + Salmos + Proverbios) con página diaria dedicada
+eink-planner --lang es --reading bible-continuous --reading-mode page
+
+# Meditaciones estoicas diarias y semanales (Marco Aurelio, Séneca, Epicteto)
+eink-planner --lang es --reading stoic --reading-style guided
+
 # Vistazo rápido sin generar el PDF: PNG de algunos tipos de página (alrededor de 1 segundo)
 eink-planner --lang es --holidays ES --size ipad --preview day,month,week -o preview/
 ```
@@ -117,16 +160,20 @@ eink-planner --lang es --holidays ES --size ipad --preview day,month,week -o pre
 |---|---|---|
 | `--year` | p. ej. `2027` | año en curso (el siguiente a partir de octubre) |
 | `--lang` | `en`, `pt`, `es` | `en` |
+| `--edition` | `classic`, `focus` (ver [Edición Foco](#edición-foco)) | `classic` |
 | `--holidays` | código de país, opcionalmente `-REGIÓN`, separados por comas: `ES`, `ES-MD`, `MX`, `ES,PT` | ninguno |
 | `--holiday-categories` | p. ej. `public`, `public,optional` | `public` |
 | `--size` | `letter`, `a4`, `eink`, `ipad`, `ipad-mini`, `android` o `ANCHOxALTO` en puntos | `letter` |
 | `--week-start` | `mon` (lunes, numeración ISO), `sun` (domingo; la semana con el 1 de enero es la 1) | `mon` |
-| `--day-pages` | `full` (día, notas, 2 reuniones) · `standard` (día, notas) · `minimal` (solo el día) · o una lista como `day,meeting` | `full` |
+| `--day-pages` | `full` (día, notas, 2 reuniones) · `standard` (día, notas) · `minimal` (solo el día) · o una lista como `day,meeting,reading` | `full` (Foco: `minimal`) |
 | `--style` | `ruled` (rayado), `dots` (puntos), `grid` (cuadrícula) | `ruled` |
-| `--hours` | p. ej. `7-21`: la página del día tiene una agenda por horas | desactivado (columna "plan" libre) |
+| `--hours` | p. ej. `7-21`: la página del día tiene una agenda por horas; `off` la desactiva | desactivado (columna "plan" libre); Foco: `8-20` |
 | `--left-handed` | pone las pestañas de los meses en el borde izquierdo | desactivado |
+| `--reading` | `off`, `bible-devotional` (versículos seleccionados), `bible-continuous` (NT + Salmos + Proverbios), `stoic` (Marco Aurelio, Séneca, Epicteto) | `off` |
+| `--reading-mode` | `compact` (versículo en el día + página semanal), `page` (página diaria + semanal), `weekly` (solo página semanal) | `compact` |
+| `--reading-style` | `minimal` (reflexión libre), `guided` (3 secciones guiadas) | `minimal` |
 | `-o`, `--output` | archivo de salida (con `--preview`: carpeta de salida) | `planner-AÑO-IDIOMA.pdf` (`preview/`) |
-| `--preview` | genera PNG de tipos de página en lugar del PDF: `index`, `month`, `week`, `day`, `notes`, `meeting`, `checkin`, una lista o `all` | desactivado |
+| `--preview` | genera PNG de tipos de página en lugar del PDF: `index`, `month`, `week`, `day`, `notes`, `meeting`, `reading`, `checkin`, `reading_week`, `setup` y `restart` (Foco), una lista o `all` | desactivado |
 | `--preview-date` | fecha mostrada en las vistas previas de mes/semana/día, p. ej. `2027-04-21` | primer festivo, si no la 2.ª semana |
 
 ### Tamaños de página
@@ -222,7 +269,7 @@ Pídele que te muestre las páginas renderizadas antes de aceptar un cambio.
 
 ```bash
 pip install -e ".[dev]"
-pytest                        # ~2 min: calendarios 2020–2040, CLI, interfaz, 4 builds completos
+pytest                        # ~2 min: calendarios 2020–2040, CLI, interfaz, 5 builds completos
 ```
 
 Git ignora los PDF generados. Genéralos localmente o adjúntalos a una release de GitHub.

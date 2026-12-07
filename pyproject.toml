@@ -26,7 +26,7 @@ eink-planner-ui = "planner.ui:main"
 packages = ["planner"]
 
 [tool.setuptools.package-data]
-planner = ["ui.html"]
+planner = ["ui.html", "data/readings/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

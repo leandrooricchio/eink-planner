@@ -13,8 +13,8 @@ dist/
 *.pdf
 
 # Local scratch / old design mockups
-previews/
-preview/
+/previews/
+/preview/
 *-png/
 
 # OS

@@ -45,9 +45,20 @@ def test_build_argv_all_options():
     ui.validate(args)
 
 
+def test_build_argv_focus_edition():
+    # the focus edition's own defaults (minimal, 8-20) are left out of the command line
+    assert ui.build_argv({"year": 2027, "edition": "focus", "day_pages": "minimal", "hours": "8-20"}) == \
+        ["--year", "2027", "--lang", "en", "--edition", "focus"]
+    args = ui.build_argv({"year": 2027, "edition": "focus", "day_pages": "full", "hours": ""})
+    assert args[-4:] == ["--day-pages", "full", "--hours", "off"]
+    ui.validate(args)
+    assert ui.build_argv({"year": 2027, "day_pages": "minimal", "hours": ""})[-2:] == ["--day-pages", "minimal"]
+
+
 @pytest.mark.parametrize("bad", [
-    {"lang": "fr"}, {"size": "letter; rm -rf /"}, {"holidays": ["BR; echo"]},
+    {"edition": "adhd"}, {"lang": "fr"}, {"size": "letter; rm -rf /"}, {"holidays": ["BR; echo"]},
     {"day_pages": "day,evil"}, {"hours": "7-21 --output x"}, {"year": 99999},
+    {"reading": "bad-plan"}, {"reading": "stoic", "reading_mode": "bad"}, {"reading": "stoic", "reading_style": "bad"},
 ])
 def test_build_argv_rejects(bad):
     with pytest.raises(ValueError):
@@ -172,4 +183,23 @@ def test_http_preview_and_cache(server):
     code, err, _ = _req(server + "/api/preview", {**body, "day_pages": "minimal", "kind": "notes"})
     assert code == 400 and b"notes" in err
     assert _req(server + "/api/preview", {**body, "kind": "x"})[0] == 400
+    assert _req(server + "/api/preview", {**body, "kind": "restart"})[0] == 400      # classic: no restart page
+    code, png, _ = _req(server + "/api/preview", {**body, "kind": "restart", "edition": "focus"})
+    assert code == 200 and png[:4] == b"\x89PNG"
     assert _req(server + "/api/preview", {**body, "date": "21/04/2027"})[0] == 400
+
+
+def test_build_argv_and_preview_readings(server):
+    # reading off leaves reading flags out
+    assert ui.build_argv({"year": 2027, "reading": "off", "reading_style": "guided"}) == \
+        ["--year", "2027", "--lang", "en"]
+    args = ui.build_argv({"year": 2027, "lang": "pt", "reading": "bible-continuous",
+                          "reading_mode": "page", "reading_style": "guided"})
+    assert args == ["--year", "2027", "--lang", "pt", "--reading", "bible-continuous",
+                    "--reading-mode", "page", "--reading-style", "guided"]
+    ui.validate(args)
+    code, png, _ = _req(server + "/api/preview",
+                        {"year": 2027, "lang": "pt", "reading": "stoic", "reading_mode": "page",
+                         "reading_style": "guided", "kind": "reading_week"})
+    assert code == 200 and png[:4] == b"\x89PNG"
+    assert _req(server + "/api/preview", {"year": 2027, "kind": "reading_week"})[0] == 400

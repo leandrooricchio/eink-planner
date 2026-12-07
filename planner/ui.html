@@ -111,7 +111,11 @@
   .status { font-size: 13.5px; color: var(--grey); min-height: 1.4em; margin-top: 8px; }
   .error { color: var(--err); font-size: 13.5px; white-space: pre-wrap; }
   .done { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
-  footer { max-width: 1180px; margin: 0 auto; padding: 0 24px 32px; color: var(--grey); font-size: 12.5px; }
+  footer { max-width: 1180px; margin: 0 auto; padding: 16px 24px 32px; color: var(--grey); font-size: 12.5px;
+           border-top: 1px solid var(--hair); display: flex; justify-content: space-between;
+           align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+  footer a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--hair); }
+  footer a:hover { border-bottom-color: var(--ink); }
 </style>
 </head>
 <body>
@@ -137,6 +141,12 @@
       <input type="number" id="year" min="1900" max="2200"></div>
     <div class="row"><label class="lbl" for="lang" data-t="planner_lang"></label>
       <select id="lang"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select></div>
+    <div class="row"><span class="lbl" data-t="edition"></span>
+      <div class="stack">
+        <div class="seg"><label><input type="radio" name="ed" value="classic" checked><span data-t="ed_classic"></span></label>
+          <label><input type="radio" name="ed" value="focus"><span data-t="ed_focus"></span></label></div>
+        <div class="hint" id="edhint"></div>
+      </div></div>
   </section>
 
   <section>
@@ -168,6 +178,28 @@
       </div></div>
     <div class="row"><span class="lbl" data-t="hand"></span>
       <label class="check"><input type="checkbox" id="left"><span data-t="left"></span></label></div>
+  </section>
+
+  <section>
+    <h2 data-t="s_reading"></h2>
+    <div class="row"><label class="lbl" for="reading" data-t="rd_plan"></label>
+      <select id="reading">
+        <option value="off" data-t="rd_off"></option>
+        <option value="bible-devotional" data-t="rd_bible_dev"></option>
+        <option value="bible-continuous" data-t="rd_bible_cont"></option>
+        <option value="stoic" data-t="rd_stoic"></option>
+      </select></div>
+    <div class="row hidden" id="rdmoderow"><span class="lbl" data-t="rd_mode"></span>
+      <div class="seg">
+        <label><input type="radio" name="rm" value="compact" checked><span data-t="rm_compact"></span></label>
+        <label><input type="radio" name="rm" value="page"><span data-t="rm_page"></span></label>
+        <label><input type="radio" name="rm" value="weekly"><span data-t="rm_weekly"></span></label>
+      </div></div>
+    <div class="row hidden" id="rdstylerow"><span class="lbl" data-t="rd_style"></span>
+      <div class="seg">
+        <label><input type="radio" name="rs" value="minimal" checked><span data-t="rs_minimal"></span></label>
+        <label><input type="radio" name="rs" value="guided"><span data-t="rs_guided"></span></label>
+      </div></div>
   </section>
 
   <section>
@@ -211,7 +243,10 @@
   </section>
 </aside>
 </main>
-<footer data-t="footer"></footer>
+<footer>
+  <span data-t="footer"></span>
+  <span><span data-t="credits_by"></span> <a href="https://github.com/leandrooricchio" target="_blank" rel="noopener">Leandro Oricchio (@leandrooricchio)</a> · <a href="https://github.com/leandrooricchio/eink-planner" target="_blank" rel="noopener">github.com/leandrooricchio/eink-planner</a></span>
+</footer>
 <div class="zoom hidden" id="zoom"><img id="zoomimg" alt=""></div>
 
 <script>
@@ -219,25 +254,37 @@ const T = {
   en: {
     subtitle: "Hyperlinked PDF planner for e-ink readers and tablets",
     s_basics: "Basics", year: "Year", planner_lang: "Planner language",
+    edition: "Edition", ed_classic: "Classic", ed_focus: "Focus",
+    ed_hint_classic: "The full planner: day, notes and meeting pages.",
+    ed_hint_focus: "For people who tend to drop planners (e.g. ADHD): Top 3 day page, restart page, blame-free weekly review. Based on research, not a treatment. See docs/focus.md.",
     s_layout: "Device & layout", size: "Page size / device", points: "points",
     week_start: "Week starts on", mon: "Monday", sun: "Sunday",
     day_pages: "Pages per day", dp_full: "Day, notes, 2 meetings", dp_standard: "Day + notes", dp_minimal: "Day only",
     style: "Writing area", ruled: "Ruled", dots: "Dot grid", grid: "Grid",
     schedule: "Hourly schedule", hours_on: "On the day page", from: "from", to: "to",
     hand: "Hand", left: "Left-handed (month tabs on the left)",
+    s_reading: "Daily & weekly reading", rd_plan: "Plan", rd_off: "— none —",
+    rd_bible_dev: "Bible — Devotional (curated verses)",
+    rd_bible_cont: "Bible — Continuous (NT + Psalms + Proverbs)",
+    rd_stoic: "Stoicism (Marcus Aurelius, Seneca, Epictetus)",
+    rd_mode: "Where to include", rm_compact: "Day verse + weekly page", rm_page: "Daily page + weekly page", rm_weekly: "Weekly page only",
+    rd_style: "Reflection layout", rs_minimal: "Minimal", rs_guided: "Guided",
     s_holidays: "Holidays", country: "Country", none: "— none —", suggested: "Suggested", all: "All countries",
     subdiv: "State / region", national: "National only", categories: "Include",
     nolib: "Install the 'holidays' package to enable holidays: pip install holidays",
     theme_auto: "Auto", theme_light: "Light", theme_dark: "Dark",
     theme_tip: "Theme: click to switch. Auto follows your system.",
     s_preview: "Preview", k_index: "Index", k_month: "Month", k_week: "Week", k_day: "Day", k_notes: "Notes",
-    k_meeting: "Meeting", k_checkin: "Check-in", pv_date: "Date", pv_auto: "auto",
+    k_meeting: "Meeting", k_reading: "Reading", k_checkin: "Check-in", k_reading_week: "Weekly reading",
+    k_setup: "My plan", k_restart: "Restart",
+    pv_date: "Date", pv_auto: "auto",
     pv_hint: "Updates as you change options. Click to enlarge. Links work in the PDF.",
     s_generate: "Generate", build: "Generate PDF", building: "Generating… {p}%",
     time_hint: "A full year takes about a minute.", download: "Download {f}",
     done: "Done: {s}", copy_device: "Copy the PDF to your reMarkable, Kindle, Boox, iPad (GoodNotes, Notability…) or tablet.",
     s_cli: "Command line", cli_hint: "Same result from the terminal:", copy: "Copy", copied: "Copied",
     footer: "Runs only on this computer. To stop it, close this tab and press Ctrl+C in the terminal.",
+    credits_by: "Made by",
     sizes: { letter: "US Letter (print)", a4: "A4 (print)",
              eink: "E-ink 3:4: reMarkable, Kindle Scribe, Boox, Supernote, iPad Pro 12.9″",
              ipad: "iPad, iPad Air, iPad Pro 11″", "ipad-mini": "iPad mini",
@@ -249,25 +296,37 @@ const T = {
   pt: {
     subtitle: "Planner em PDF com links para e-ink e tablets",
     s_basics: "Básico", year: "Ano", planner_lang: "Idioma do planner",
+    edition: "Edição", ed_classic: "Clássica", ed_focus: "Foco",
+    ed_hint_classic: "O planner completo: páginas de dia, notas e reuniões.",
+    ed_hint_focus: "Para quem costuma abandonar o planner (ex.: TDAH): dia com Top 3, página Recomeçar, revisão semanal sem culpa. Inspirada em pesquisas, não é tratamento. Veja docs/focus.pt-BR.md.",
     s_layout: "Aparelho e layout", size: "Tamanho / aparelho", points: "pontos",
     week_start: "A semana começa", mon: "Segunda", sun: "Domingo",
     day_pages: "Páginas por dia", dp_full: "Dia, notas, 2 reuniões", dp_standard: "Dia + notas", dp_minimal: "Só o dia",
     style: "Área de escrita", ruled: "Pautado", dots: "Pontilhado", grid: "Quadriculado",
     schedule: "Agenda por hora", hours_on: "Na página do dia", from: "das", to: "às",
     hand: "Mão", left: "Canhoto (abas dos meses à esquerda)",
+    s_reading: "Leitura diária e semanal", rd_plan: "Plano", rd_off: "— nenhum —",
+    rd_bible_dev: "Bíblia — Devocional (versículos curados)",
+    rd_bible_cont: "Bíblia — Leitura contínua (NT + Salmos + Provérbios)",
+    rd_stoic: "Estoicismo (Marco Aurélio, Sêneca, Epicteto)",
+    rd_mode: "Onde incluir", rm_compact: "Versículo no dia + semanal", rm_page: "Página diária + semanal", rm_weekly: "Só página semanal",
+    rd_style: "Reflexão", rs_minimal: "Minimalista", rs_guided: "Guiada",
     s_holidays: "Feriados", country: "País", none: "— nenhum —", suggested: "Sugestões", all: "Todos os países",
     subdiv: "Estado / região", national: "Só nacionais", categories: "Incluir",
     nolib: "Instale o pacote 'holidays' para ativar os feriados: pip install holidays",
     theme_auto: "Automático", theme_light: "Claro", theme_dark: "Escuro",
     theme_tip: "Tema: clique para trocar. Automático segue o sistema.",
     s_preview: "Pré-visualização", k_index: "Índice", k_month: "Mês", k_week: "Semana", k_day: "Dia", k_notes: "Notas",
-    k_meeting: "Reunião", k_checkin: "Revisão", pv_date: "Data", pv_auto: "automática",
+    k_meeting: "Reunião", k_reading: "Leitura", k_checkin: "Revisão", k_reading_week: "Leitura semanal",
+    k_setup: "Meu plano", k_restart: "Recomeçar",
+    pv_date: "Data", pv_auto: "automática",
     pv_hint: "Atualiza conforme você muda as opções. Clique para ampliar. Os links funcionam no PDF.",
     s_generate: "Gerar", build: "Gerar PDF", building: "Gerando… {p}%",
     time_hint: "Um ano completo leva cerca de um minuto.", download: "Baixar {f}",
     done: "Pronto: {s}", copy_device: "Copie o PDF para o seu reMarkable, Kindle, Boox, iPad (GoodNotes, Notability…) ou tablet.",
     s_cli: "Linha de comando", cli_hint: "O mesmo resultado pelo terminal:", copy: "Copiar", copied: "Copiado",
     footer: "Roda só neste computador. Para parar, feche esta aba e aperte Ctrl+C no terminal.",
+    credits_by: "Criado por",
     sizes: { letter: "Carta EUA (impressão)", a4: "A4 (impressão)",
              eink: "E-ink 3:4: reMarkable, Kindle Scribe, Boox, Supernote, iPad Pro 12,9″",
              ipad: "iPad, iPad Air, iPad Pro 11″", "ipad-mini": "iPad mini",
@@ -279,25 +338,37 @@ const T = {
   es: {
     subtitle: "Agenda en PDF con enlaces para e-ink y tabletas",
     s_basics: "Básico", year: "Año", planner_lang: "Idioma de la agenda",
+    edition: "Edición", ed_classic: "Clásica", ed_focus: "Foco",
+    ed_hint_classic: "La agenda completa: páginas de día, notas y reuniones.",
+    ed_hint_focus: "Para quien suele abandonar la agenda (p. ej. TDAH): día con Top 3, página Recomenzar, revisión semanal sin culpa. Basada en investigaciones, no es un tratamiento. Ver docs/focus.es.md.",
     s_layout: "Dispositivo y diseño", size: "Tamaño / dispositivo", points: "puntos",
     week_start: "La semana empieza", mon: "Lunes", sun: "Domingo",
     day_pages: "Páginas por día", dp_full: "Día, notas, 2 reuniones", dp_standard: "Día + notas", dp_minimal: "Solo el día",
     style: "Área de escritura", ruled: "Rayado", dots: "Puntos", grid: "Cuadrícula",
     schedule: "Agenda por horas", hours_on: "En la página del día", from: "de", to: "a",
     hand: "Mano", left: "Zurdo (pestañas de meses a la izquierda)",
+    s_reading: "Lectura diaria y semanal", rd_plan: "Plan", rd_off: "— ninguno —",
+    rd_bible_dev: "Biblia — Devocional (versículos seleccionados)",
+    rd_bible_cont: "Biblia — Lectura continua (NT + Salmos + Proverbios)",
+    rd_stoic: "Estoicismo (Marco Aurelio, Séneca, Epicteto)",
+    rd_mode: "Dónde incluir", rm_compact: "Versículo diario + semanal", rm_page: "Página diaria + semanal", rm_weekly: "Solo página semanal",
+    rd_style: "Reflexión", rs_minimal: "Minimalista", rs_guided: "Guiada",
     s_holidays: "Festivos", country: "País", none: "— ninguno —", suggested: "Sugerencias", all: "Todos los países",
     subdiv: "Estado / región", national: "Solo nacionales", categories: "Incluir",
     nolib: "Instala el paquete 'holidays' para activar los festivos: pip install holidays",
     theme_auto: "Automático", theme_light: "Claro", theme_dark: "Oscuro",
     theme_tip: "Tema: haz clic para cambiar. Automático sigue al sistema.",
     s_preview: "Vista previa", k_index: "Índice", k_month: "Mes", k_week: "Semana", k_day: "Día", k_notes: "Notas",
-    k_meeting: "Reunión", k_checkin: "Revisión", pv_date: "Fecha", pv_auto: "automática",
+    k_meeting: "Reunión", k_reading: "Lectura", k_checkin: "Revisión", k_reading_week: "Lectura semanal",
+    k_setup: "Mi plan", k_restart: "Recomenzar",
+    pv_date: "Fecha", pv_auto: "automática",
     pv_hint: "Se actualiza al cambiar las opciones. Haz clic para ampliar. Los enlaces funcionan en el PDF.",
     s_generate: "Generar", build: "Generar PDF", building: "Generando… {p}%",
     time_hint: "Un año completo tarda alrededor de un minuto.", download: "Descargar {f}",
     done: "Listo: {s}", copy_device: "Copia el PDF a tu reMarkable, Kindle, Boox, iPad (GoodNotes, Notability…) o tableta.",
     s_cli: "Línea de comandos", cli_hint: "El mismo resultado desde la terminal:", copy: "Copiar", copied: "Copiado",
     footer: "Funciona solo en este ordenador. Para detenerlo, cierra esta pestaña y pulsa Ctrl+C en la terminal.",
+    credits_by: "Creado por",
     sizes: { letter: "Carta EE. UU. (impresión)", a4: "A4 (impresión)",
              eink: "E-ink 3:4: reMarkable, Kindle Scribe, Boox, Supernote, iPad Pro 12,9″",
              ipad: "iPad, iPad Air, iPad Pro 11″", "ipad-mini": "iPad mini",
@@ -400,12 +471,15 @@ function payload() {
   const cats = [...document.querySelectorAll("#cats input:checked")].map((i) => i.value)
     .sort((a, b) => (b === "public") - (a === "public"));   // "public" first
   return {
-    year: parseInt($("year").value, 10), lang: $("lang").value, size,
+    year: parseInt($("year").value, 10), lang: $("lang").value, edition: radio("ed"), size,
     week_start: radio("ws"), day_pages: radio("dp"), style: radio("st"),
     hours: $("hon").checked ? `${$("h0").value}-${$("h1").value}` : "",
     left_handed: $("left").checked,
     holidays: country ? [sub ? `${country}-${sub}` : country] : [],
     holiday_categories: cats.length ? cats : ["public"],
+    reading: $("reading").value,
+    reading_mode: radio("rm"),
+    reading_style: radio("rs"),
   };
 }
 
@@ -421,8 +495,12 @@ let pvKind = "day", pvAuto = true, pvSeq = 0, pvTimer, pvCtl, pvUrl;
 
 function kindsAvail() {
   const dp = radio("dp");
+  const rd = $("reading").value !== "off";
+  const rm = radio("rm");
   return ["index", "month", "week", "day", ...(dp !== "minimal" ? ["notes"] : []),
-          ...(dp === "full" ? ["meeting"] : []), "checkin"];
+          ...(dp === "full" ? ["meeting"] : []), ...(rd && rm === "page" ? ["reading"] : []),
+          "checkin", ...(rd ? ["reading_week"] : []),
+          ...(radio("ed") === "focus" ? ["setup", "restart"] : [])];
 }
 
 function drawKinds() {
@@ -485,6 +563,10 @@ function refresh() {
   drawKinds(); pageRatio(); syncDate(); preview();
   $("custom").classList.toggle("hidden", $("size").value !== "custom");
   $("hsel").classList.toggle("hidden", !$("hon").checked);
+  const rdOn = $("reading").value !== "off";
+  $("rdmoderow").classList.toggle("hidden", !rdOn);
+  $("rdstylerow").classList.toggle("hidden", !rdOn);
+  $("edhint").textContent = t("ed_hint_" + radio("ed"));
   clearTimeout(cmdTimer);
   cmdTimer = setTimeout(async () => {
     try { $("cmd").textContent = (await post("/api/command", payload())).command; $("err").classList.add("hidden"); }
@@ -547,6 +629,13 @@ async function generate() {
   $("pvbox").addEventListener("click", () => { if (pvUrl) $("zoom").classList.remove("hidden"); });
   $("zoom").addEventListener("click", () => $("zoom").classList.add("hidden"));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom").classList.add("hidden"); });
+  document.querySelectorAll('input[name="ed"]').forEach((r) => r.addEventListener("change", () => {
+    const focus = radio("ed") === "focus";       // same defaults as the CLI (EDITION_DEFAULTS)
+    document.querySelector(`input[name="dp"][value="${focus ? "minimal" : "full"}"]`).checked = true;
+    $("hon").checked = focus;
+    if (focus) { $("h0").value = 8; $("h1").value = 20; }
+    pvKind = focus ? "day" : pvKind;
+  }));
   $("f").addEventListener("input", changed);
   $("f").addEventListener("change", changed);
   $("go").addEventListener("click", generate);

@@ -1,0 +1,46 @@
+name: Build Sample Planner PDFs
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      year:
+        description: "Planner year"
+        required: true
+        default: "2027"
+
+permissions:
+  contents: write
+
+jobs:
+  build-samples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install eink-planner
+        run: pip install .
+      - name: Generate sample PDFs
+        env:
+          YEAR: ${{ github.event.inputs.year || '2027' }}
+        run: |
+          mkdir -p dist-samples
+          eink-planner --year "$YEAR" --lang pt --holidays BR --size eink -o "dist-samples/planner-${YEAR}-pt-BR-eink.pdf"
+          eink-planner --year "$YEAR" --lang pt --holidays BR --edition focus --size eink -o "dist-samples/planner-${YEAR}-pt-BR-focus-eink.pdf"
+          eink-planner --year "$YEAR" --lang pt --holidays BR --day-pages standard --reading bible-devotional --reading-style guided --size eink -o "dist-samples/planner-${YEAR}-pt-BR-bible-eink.pdf"
+          eink-planner --year "$YEAR" --lang pt --holidays BR --day-pages standard --reading stoic --reading-style guided --size eink -o "dist-samples/planner-${YEAR}-pt-BR-stoic-eink.pdf"
+          eink-planner --year "$YEAR" --lang en --holidays US --size eink -o "dist-samples/planner-${YEAR}-en-US-eink.pdf"
+          eink-planner --year "$YEAR" --lang es --holidays ES --size eink -o "dist-samples/planner-${YEAR}-es-ES-eink.pdf"
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-planners
+          path: dist-samples/*.pdf
+      - name: Attach PDFs to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist-samples/*.pdf --clobber

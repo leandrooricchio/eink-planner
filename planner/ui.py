@@ -22,7 +22,8 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .config import DAY_PAGE_PRESETS, SIZES, STYLES, WEEK_STARTS, default_year
+from .config import (DAY_PAGE_PRESETS, EDITION_DEFAULTS, EDITIONS, READING_MODES, READING_PLANS,
+                     READING_STYLES, SIZES, STYLES, WEEK_STARTS, default_year)
 from .i18n import LANGS
 from .preview import KINDS
 
@@ -36,7 +37,7 @@ atexit.register(shutil.rmtree, OUTDIR, ignore_errors=True)
 _SPEC = re.compile(r"^[A-Za-z]{2}(-[\w .'-]{1,40})?$")
 _CAT = re.compile(r"^[a-z_]{1,30}$")
 _WXH = re.compile(r"^\d{2,4}(\.\d+)?x\d{2,4}(\.\d+)?$")
-_DAYS = re.compile(r"^(day|notes|meeting)(,(day|notes|meeting)){0,7}$")
+_DAYS = re.compile(r"^(day|notes|meeting|reading)(,(day|notes|meeting|reading)){0,7}$")
 _HOURS = re.compile(r"^\d{1,2}-\d{1,2}$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PREVIEW_CACHE = OrderedDict()          # (args, kind, date) -> (png bytes, date used)
@@ -59,6 +60,12 @@ def build_argv(o):
     if not 1900 <= year <= 2200:
         raise ValueError(f"year: {year}")
     args = ["--year", str(year), "--lang", pick("lang", LANGS, "en")]
+    edition = pick("edition", EDITIONS, "classic")
+    if edition != "classic":
+        args += ["--edition", edition]
+    dflt = EDITION_DEFAULTS[edition]          # the CLI's defaults depend on the edition
+    dflt_dp = next(k for k, v in DAY_PAGE_PRESETS.items() if v == dflt["day_pages"])
+    dflt_hours = "-".join(map(str, dflt["hours"])) if dflt["hours"] else ""
 
     specs = [s.strip() for s in o.get("holidays", []) if str(s).strip()]
     if specs:
@@ -80,21 +87,30 @@ def build_argv(o):
     ws = pick("week_start", WEEK_STARTS, "mon")
     if ws != "mon":
         args += ["--week-start", ws]
-    dp = str(o.get("day_pages", "full")).replace(" ", "")
+    dp = str(o.get("day_pages", dflt_dp)).replace(" ", "")
     if dp not in DAY_PAGE_PRESETS and not _DAYS.match(dp):
         raise ValueError(f"day pages: {dp!r}")
-    if dp != "full":
+    if dp != dflt_dp:
         args += ["--day-pages", dp]
     style = pick("style", STYLES, "ruled")
     if style != "ruled":
         args += ["--style", style]
-    hours = str(o.get("hours") or "").replace(" ", "")
-    if hours:
-        if not _HOURS.match(hours):
-            raise ValueError(f"hours: {hours!r}")
-        args += ["--hours", hours]
+    hours = str(o.get("hours", dflt_hours) or "").replace(" ", "")
+    if hours and not _HOURS.match(hours):
+        raise ValueError(f"hours: {hours!r}")
+    if hours != dflt_hours:
+        args += ["--hours", hours or "off"]
     if o.get("left_handed"):
         args.append("--left-handed")
+    reading = pick("reading", ("off",) + READING_PLANS, "off")
+    if reading != "off":
+        args += ["--reading", reading]
+        rmode = pick("reading_mode", READING_MODES, "compact")
+        if rmode != "compact":
+            args += ["--reading-mode", rmode]
+        rstyle = pick("reading_style", READING_STYLES, "minimal")
+        if rstyle != "minimal":
+            args += ["--reading-style", rstyle]
     return args
 
 
@@ -154,6 +170,7 @@ def meta():
     global _META
     if _META is None:
         _META = {"default_year": default_year(), "langs": list(LANGS), "sizes": SIZES,
+                 "editions": list(EDITIONS), "reading_plans": list(READING_PLANS),
                  "countries": countries()}
     return _META
 
